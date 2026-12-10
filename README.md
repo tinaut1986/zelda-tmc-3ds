@@ -49,6 +49,8 @@ The game is the open-source decompilation of the original, running on a native e
 
 ## Screenshots
 
+Taken on an Old 2DS (the game's text in Spanish: the save's language).
+
 <p align="center">
   <b>Title screen: ORIGINAL, WIDE, and WIDE + AI</b><br>
   <img src="docs/images/view_title_original.png" alt="Title screen, ORIGINAL" width="270">
@@ -66,10 +68,21 @@ The game is the open-source decompilation of the original, running on a native e
 </p>
 
 <p align="center">
-  <b>Minish paths: WIDE, and WIDE + AI</b><br>
-  <img src="docs/images/view_minish_path_wide.png" alt="Minish path, WIDE" width="380">
+  <b>Minish paths: ORIGINAL, WIDE, and WIDE + AI</b><br>
+  <img src="docs/images/view_minish_path_original.png" alt="Minish path, ORIGINAL" width="270">
   &nbsp;
-  <img src="docs/images/view_minish_path_wide_ai.png" alt="Minish path, WIDE + AI" width="380">
+  <img src="docs/images/view_minish_path_wide.png" alt="Minish path, WIDE" width="270">
+  &nbsp;
+  <img src="docs/images/view_minish_path_wide_ai.png" alt="Minish path, WIDE + AI" width="270">
+</p>
+
+<p align="center">
+  <b>Bottom screen: live map, items, save states</b><br>
+  <img src="docs/images/bottom_map.png" alt="Bottom screen, map" width="270">
+  &nbsp;
+  <img src="docs/images/bottom_items.png" alt="Bottom screen, items" width="270">
+  &nbsp;
+  <img src="docs/images/bottom_states.png" alt="Bottom screen, save states" width="270">
 </p>
 
 ## Widescreen and generative AI
