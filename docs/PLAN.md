@@ -19,7 +19,9 @@ change (what goes where: the table in `CLAUDE.md`).
 Only what no other place records. Bugs: the open GitHub issues. Tasks: the unticked
 boxes below. History: `git log` and the decisions log.
 
-**Release line:** `release/v0.4.8` (renamed from `release/v0.4.7` right after the `v0.4.7` tag; the old remote branch deleted). Published:
+**Release line:** `release/v0.4.9` (renamed from `release/v0.4.8` right after the `v0.4.8` tag; the old remote branch deleted). Published:
+**`v0.4.8`** (2026-12-13, **stable**, straight to stable at the owner's request: `release/v0.4.8` merged `--no-ff` into `main`
+and tagged there; Carlov's shell box whole and centred in WIDE (#58), the Windows build; `docs/release-notes/v0.4.8.md`),
 **`v0.4.7`** (2026-11-19, **stable**, straight to stable at the owner's request: `release/v0.4.7` merged `--no-ff` into `main`,
 `5292792`, and tagged there; the entity count after a state saved in the pause menu (#53, #46), the neighbours' archway copies,
 the overlays in front in 3D and the sprites' support under them, flat portal, joints and rails; `docs/release-notes/v0.4.7.md`),
