@@ -3202,7 +3202,9 @@ void Port_Widescreen_UpdateShadows(void) {
     /* The box as drawn (gCurrentWindow), not where it ends up: while it opens
      * and closes the HUD around it (the hearts) is still on screen in that
      * band, and moving the final box's band moved the hearts with it. */
-    if ((gMessage.state & MESSAGE_ACTIVE) != 0 && Port_Message_DrawnWindow(&boxX, &boxY, &boxW, &boxH)) {
+    /* Or a box ShowTextBox framed on BG0 outside gMessage (Carlov's shells and chance, #58). */
+    if (((gMessage.state & MESSAGE_ACTIVE) != 0 && Port_Message_DrawnWindow(&boxX, &boxY, &boxW, &boxH)) ||
+        Port_TextBox_DrawnWindow(&boxX, &boxY, &boxW, &boxH)) {
         int x0 = boxX * 8;
         int x1 = (boxX + boxW) * 8;
         int y0 = boxY * 8;

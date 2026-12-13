@@ -900,6 +900,44 @@ int Port_Message_DrawnWindow(int* x, int* y, int* width, int* height) {
     *height = window->height + 2;
     return 1;
 }
+
+/* A box ShowTextBox frames on BG0 is not a gMessage window, so the wide view
+ * did not know it: BG0 drawn from the left and the HUD's right-hand band moved
+ * to the far edge split it (#58). Kept until its top-left border tile leaves
+ * BG0 (the caller clears BG0 to close or redraw it). */
+static struct {
+    u16 index;
+    u16 corner;
+    u8 width;
+    u8 height;
+    u8 valid;
+} sTextBoxFrame;
+
+void Port_TextBox_NoteFrame(const unsigned short* frame, int width, int height) {
+    ptrdiff_t index = frame - gBG0Buffer;
+    sTextBoxFrame.valid = 0;
+    if (index < 0 || index >= 0x400 || width <= 0 || height <= 0 || frame[0] == 0)
+        return;
+    sTextBoxFrame.index = (u16)index;
+    sTextBoxFrame.corner = frame[0];
+    sTextBoxFrame.width = (u8)width;
+    sTextBoxFrame.height = (u8)height;
+    sTextBoxFrame.valid = 1;
+}
+
+int Port_TextBox_DrawnWindow(int* x, int* y, int* width, int* height) {
+    if (!sTextBoxFrame.valid)
+        return 0;
+    if (gBG0Buffer[sTextBoxFrame.index] != sTextBoxFrame.corner) {
+        sTextBoxFrame.valid = 0;
+        return 0;
+    }
+    *x = sTextBoxFrame.index % 32;
+    *y = sTextBoxFrame.index / 32;
+    *width = sTextBoxFrame.width;
+    *height = sTextBoxFrame.height;
+    return 1;
+}
 #endif
 
 static void SetState(u32 status) {
