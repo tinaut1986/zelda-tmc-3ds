@@ -865,8 +865,9 @@ u32 GetNextFunction(Entity* this) {
             return 0;
         if (gustJarState & 8)
             return 5;
-        if (this->confusedTime != 0)
-            return 4;
+        /* No OnConfused here: the asm sends a dead enemy to OnDeath even while it is stunned.
+         * Sending it to OnConfused kept an enemy stunned by the boomerang alive after its last
+         * hit until the stun ran out (#59). */
         return 3; /* OnDeath */
     }
 
