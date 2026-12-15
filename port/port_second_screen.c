@@ -181,6 +181,7 @@ enum {
     SS_ACT_COLOUR_MODE_OPEN,  /* COLOURS page: open the MODE preset popup */
     SS_ACT_COLOUR_MODE_SET,   /* MODE popup row picked, arg = PORT_COLOUR_* */
     SS_ACT_COLOUR_MODE_CLOSE, /* MODE popup dismissed without a change */
+    SS_ACT_COLOUR_BAR,        /* COLOURS page bar: the value under the finger, arg = SS_SET_COLOUR_* */
     SS_ACT_DEBUG, /* DEBUG tab command, arg = DBG_CMD_* (bottom_compact_3ds.inc) */
     SS_ACT_STATES, /* STATES tab command, arg = STATES_CMD_* (bottom_compact_3ds.inc) */
     SS_ACT_DEVFTP_CANCEL, /* the install-only FTP bar's CANCEL (bottom_compact_3ds.inc) */
@@ -341,6 +342,9 @@ static struct {
      * OnTouchHold re-fires the same step after the initial delay for as long
      * as the finger stays on the target (plus a little slop). */
     uint8_t colourHoldOn;
+    /* COLOURS bar: the finger went down on a bar and moves its value until it lifts. */
+    uint8_t colourBarOn, colourBarArg;
+    int32_t colourBarX0, colourBarX1;
     uint8_t colourHoldAction, colourHoldArg;
     int32_t colourHoldX0, colourHoldY0, colourHoldX1, colourHoldY1;
     uint32_t colourHoldNextMs; /* 0 = the baseline has not been stamped yet */
@@ -2751,26 +2755,22 @@ static int GetSettingState(int row, char* out, int outCap) {
             return pacing == PORT_3DS_PACING_AUTO;
         }
         case SS_SET_COLOUR_MODE: {
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            const PortColourGrade grade = *Port_ColourGrade_Current();
             snprintf(out, (size_t)outCap, "%s", Port_Text_Tr(Port_ColourModeName(grade.mode)));
             return grade.mode != PORT_COLOUR_OFF;
         }
         case SS_SET_COLOUR_BRIGHTNESS: {
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            const PortColourGrade grade = *Port_ColourGrade_Current();
             snprintf(out, (size_t)outCap, "%+d", (int)grade.brightness);
             return grade.brightness != 0;
         }
         case SS_SET_COLOUR_CONTRAST: {
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            const PortColourGrade grade = *Port_ColourGrade_Current();
             snprintf(out, (size_t)outCap, "%+d", (int)grade.contrast);
             return grade.contrast != 0;
         }
         case SS_SET_COLOUR_SATURATION: {
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            const PortColourGrade grade = *Port_ColourGrade_Current();
             snprintf(out, (size_t)outCap, "%+d", (int)grade.saturation);
             return grade.saturation != 0;
         }
@@ -2778,8 +2778,7 @@ static int GetSettingState(int row, char* out, int outCap) {
             /* The hundredths display: h = 100 + v*5 is 0..200 in hundredths,
              * so -8 prints "0.6", +5 "1.25" and 0 "1.0". A hundredths digit
              * of zero drops to one decimal. */
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            const PortColourGrade grade = *Port_ColourGrade_Current();
             const int h = 100 + (int)grade.gamma * 5;
             if (h % 10 == 0) {
                 snprintf(out, (size_t)outCap, "%d.%d", h / 100, (h % 100) / 10);
@@ -2789,14 +2788,12 @@ static int GetSettingState(int row, char* out, int outCap) {
             return grade.gamma != 0;
         }
         case SS_SET_COLOUR_SHADOWS: {
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            const PortColourGrade grade = *Port_ColourGrade_Current();
             snprintf(out, (size_t)outCap, "%+d", (int)grade.shadows);
             return grade.shadows != 0;
         }
         case SS_SET_COLOUR_MIDTONES: {
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            const PortColourGrade grade = *Port_ColourGrade_Current();
             snprintf(out, (size_t)outCap, "%+d", (int)grade.midtones);
             return grade.midtones != 0;
         }
@@ -4003,6 +4000,8 @@ int Port_SecondScreen_TapIsTab(int x, int y) {
 }
 
 #ifdef TMC_3DS
+static void ColourBarAt(int setting, int x, int32_t x0, int32_t x1);
+
 /* Where the finger on the scroll bar's track puts the list, 0..1 (the bar's middle follows the finger). */
 static float ScrollBarFrac(int y) {
     float f = sUi.sbTrackH > sUi.sbBarH
@@ -4017,6 +4016,14 @@ static float ScrollBarFrac(int y) {
 int Port_SecondScreen_OnTouchMove(int x, int y) {
     int changed = 0;
     UI_LOCK();
+    if (sUi.colourBarOn) {
+        const int arg = sUi.colourBarArg;
+        const int32_t x0 = sUi.colourBarX0, x1 = sUi.colourBarX1;
+        UI_UNLOCK();
+        (void)y;
+        ColourBarAt(arg, x, x0, x1);
+        return 1;
+    }
     if (sUi.mapTouch && sUi.scrollTouch == 3) {
         sUi.scrollFrac = ScrollBarFrac(y);
         changed = 1;
@@ -4063,6 +4070,7 @@ void Port_SecondScreen_OnTouchRelease(void) {
     }
     sUi.mapDragging = 0;
     sUi.colourHoldOn = 0;
+    sUi.colourBarOn = 0;
     UI_UNLOCK();
     if (tap && scroll) DispatchTap(x, y, 0);
     else if (tap) PickMapRegion(x, y);
@@ -4070,17 +4078,35 @@ void Port_SecondScreen_OnTouchRelease(void) {
 #endif
 
 #ifdef TMC_3DS
-/* One step of a COLOURS field, clamped and never wrapped: a field at its
- * limit stays there. Gamma moves a twentieth, the others one point. A mode
- * that ignores the params (OFF stays raw, VIVID is a fixed preset) keeps the
- * step anyway and says so, so the missing effect never reads as a defect. */
-static void ColourStep(uint8_t action, uint8_t arg) {
-    PortColourGrade grade;
-    Port_Config_GetColourGrade(&grade);
-    const int step = action == SS_ACT_COLOUR_PLUS ? 1 : -1;
+/* COLOURS changes go live at once (the module, which every renderer reads)
+ * and reach the settings file only once the player has stopped: writing it is
+ * several SD operations, and doing it on every step made each tap wait for the
+ * last one. Port_SecondScreen_ServiceColourSave, every tick on the main thread,
+ * writes it once no change came for COLOUR_SAVE_TICKS ticks and the finger is
+ * up. */
+enum { COLOUR_SAVE_TICKS = 45 };
+static unsigned sColourSaveCountdown; /* 0 = nothing to save */
+
+static void ColourApplyLive(const PortColourGrade* grade) {
+    Port_ColourGrade_Set(grade);
+    sColourSaveCountdown = COLOUR_SAVE_TICKS;
+}
+
+void Port_SecondScreen_ServiceColourSave(void) {
+    if (sColourSaveCountdown == 0) return;
+    UI_LOCK();
+    const int touching = sUi.colourHoldOn || sUi.colourBarOn;
+    UI_UNLOCK();
+    if (touching || --sColourSaveCountdown != 0) return;
+    Port_Config_SetColourGrade(Port_ColourGrade_Current());
+}
+
+/* A COLOURS field set to v, clamped to its limits (gamma -20..+20, the others -50..+50). */
+static void ColourSetField(int setting, int v) {
+    PortColourGrade grade = *Port_ColourGrade_Current();
     int8_t* field = NULL;
     int lo = -50, hi = 50;
-    switch (arg) {
+    switch (setting) {
         case SS_SET_COLOUR_BRIGHTNESS: field = &grade.brightness; break;
         case SS_SET_COLOUR_CONTRAST: field = &grade.contrast; break;
         case SS_SET_COLOUR_SATURATION: field = &grade.saturation; break;
@@ -4094,14 +4120,39 @@ static void ColourStep(uint8_t action, uint8_t arg) {
         default: break;
     }
     if (!field) return;
-    int v = *field + step;
     if (v < lo) v = lo;
     if (v > hi) v = hi;
+    if (*field == v) return;
     *field = (int8_t)v;
-    Port_Config_SetColourGrade(&grade);
-    if (grade.mode == PORT_COLOUR_OFF || grade.mode == PORT_COLOUR_VIVID) {
-        Compact_Toast("%s", Port_Text_Tr("USED IN GBA AND CUSTOM"));
+    ColourApplyLive(&grade);
+}
+
+/* One step of a COLOURS field, clamped and never wrapped: a field at its
+ * limit stays there. Gamma moves a twentieth, the others one point. */
+static void ColourStep(uint8_t action, uint8_t arg) {
+    const PortColourGrade* grade = Port_ColourGrade_Current();
+    int v;
+    switch (arg) {
+        case SS_SET_COLOUR_BRIGHTNESS: v = grade->brightness; break;
+        case SS_SET_COLOUR_CONTRAST: v = grade->contrast; break;
+        case SS_SET_COLOUR_SATURATION: v = grade->saturation; break;
+        case SS_SET_COLOUR_SHADOWS: v = grade->shadows; break;
+        case SS_SET_COLOUR_MIDTONES: v = grade->midtones; break;
+        case SS_SET_COLOUR_GAMMA: v = grade->gamma; break;
+        default: return;
     }
+    ColourSetField(arg, v + (action == SS_ACT_COLOUR_PLUS ? 1 : -1));
+}
+
+/* The bar of a COLOURS field: the value at x along its target (its ends are the limits). */
+static void ColourBarAt(int setting, int x, int32_t x0, int32_t x1) {
+    const int lo = setting == SS_SET_COLOUR_GAMMA ? -20 : -50;
+    const int hi = setting == SS_SET_COLOUR_GAMMA ? 20 : 50;
+    /* The target is 6 px wider than the track on each side: those pixels are the ends. */
+    const int32_t t0 = x0 + 6, t1 = x1 - 6 - 1;
+    int32_t px = x < t0 ? t0 : (x > t1 ? t1 : x);
+    const int v = lo + (int)(((int64_t)(px - t0) * (hi - lo) * 2 + (t1 - t0)) / (2 * (int64_t)(t1 - t0)));
+    ColourSetField(setting, v);
 }
 #endif
 
@@ -4164,6 +4215,15 @@ static void DispatchTap(int x, int y, int longPress) {
             UI_UNLOCK();
             break;
         }
+        case SS_ACT_COLOUR_BAR:
+            ColourBarAt(hit.arg, x, hit.x0, hit.x1);
+            UI_LOCK();
+            sUi.colourBarOn = 1;
+            sUi.colourBarArg = hit.arg;
+            sUi.colourBarX0 = hit.x0;
+            sUi.colourBarX1 = hit.x1;
+            UI_UNLOCK();
+            break;
         case SS_ACT_COLOUR_MODE_OPEN:
             UI_LOCK();
             sUi.colourModePopup = 1;
@@ -4179,9 +4239,9 @@ static void DispatchTap(int x, int y, int longPress) {
         case SS_ACT_COLOUR_MODE_SET: {
             /* The popup stays open so the player can compare presets: its
              * selected row follows the grade on the next paint. */
-            PortColourGrade grade;
-            Port_Config_GetColourGrade(&grade);
+            PortColourGrade grade = *Port_ColourGrade_Current();
             grade.mode = hit.arg;
+            sColourSaveCountdown = 0; /* saved here, with any change still waiting */
             Port_Config_SetColourGrade(&grade);
             break;
         }

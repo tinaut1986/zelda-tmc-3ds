@@ -62,12 +62,17 @@ isolated channel, only a colour's overall lift.
 
 OPTIONS -> COLOURS on the bottom screen. The list cell shows the current mode
 name and opens a page in the compact OPTIONS style: a MODE cell, a BACK cell
-and six field rows — BRIGHTNESS, CONTRAST, SATURATION, GAMMA, SHADOWS,
-MIDTONES — each as name, value and a `-` / `+` button. A button steps the field
-by one (gamma by 0.05, shown as "1.25") and clamps at its limit; nothing wraps.
-GAMMA reads in hundredths (`100 + gamma * 5`), so -8 is "0.6" and +20 is "2.0";
-the two zones read as signed points ("+10", "0"). The page scrolls by dragging
-when the rows and the PREVIEW strip reach past the content area.
+and the fields the current mode uses. CUSTOM shows all six (BRIGHTNESS,
+CONTRAST, SATURATION, GAMMA, SHADOWS, MIDTONES), GBA only SATURATION, SHADOWS
+and MIDTONES, and OFF and VIVID none: a line says why instead ("THE GAME'S RAW
+COLOURS", "VIVID IS A FIXED PRESET"). Each field is two lines: its name and
+value, then a `-` button, a bar and a `+` button. A button steps the field by
+one (gamma by 0.05, shown as "1.25"); a tap or a drag on the bar sets the value
+under the finger, the bar's ends being the limits. Every change clamps at the
+limit; nothing wraps. GAMMA reads in hundredths (`100 + gamma * 5`), so -8 is
+"0.6" and +20 is "2.0"; the two zones read as signed points ("+10", "0"). The
+fields scroll by dragging when they reach past the content area; the PREVIEW
+strip stays fixed under them.
 
 Tapping the MODE cell opens a floating popup instead of cycling in place: four
 rows OFF / GBA / VIVID / CUSTOM, the current one outlined, each with four
@@ -78,20 +83,21 @@ and remade when the grade, the applied mode or the popup's open state changes.
 The page also paints a PREVIEW strip of eight fixed in-game RGB555 colours
 through the installed grade, so a step shows its effect at once.
 
+A field change goes live at once (the module every renderer reads) but reaches
+the settings file only once the player stops: about 45 ticks after the last
+change with the finger up. Writing the file is several SD operations, and doing
+it on every step made each tap wait for the previous one. A MODE change is saved
+at once, with any field change still waiting.
+
 Each `-` / `+` button steps once on the tap and repeats while the finger is
 held on it (about 400 ms before the first repeat, then every 100 ms); sliding
 off the button, lifting or scrolling stops it. The repeat is polled by the
 3DS HID loop, which owns the press/release state, so the Android build (whose
 tap bridge reports only completed taps) does not repeat yet.
 
-OFF keeps the raw colours and VIVID is a fixed preset, so the six params have
-no effect in either mode. Their values and buttons then read faint, and a
-step still keeps the value but raises the "USED IN GBA AND CUSTOM" toast, so a
-missing effect never reads as a broken button.
-
 The words of the page (COLOURS, MODE, BRIGHTNESS, CONTRAST, SATURATION, GAMMA,
 SHADOWS, MIDTONES, GBA, CUSTOM, VIVID, PREVIEW, BACK, CLOSE WITH X OR A TAP
-OUTSIDE, USED IN GBA AND CUSTOM) go through the existing text table
+OUTSIDE, THE GAME'S RAW COLOURS, VIVID IS A FIXED PRESET) go through the existing text table
 (EN/FR/DE/ES/IT).
 
 ## Config keys

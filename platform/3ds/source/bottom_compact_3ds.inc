@@ -657,19 +657,52 @@ static void Compact_PaintOptions(const SSurf* s, TargetList* tl) {
 
 /* ---- COLOURS (OPTIONS -> COLOURS) ----
  * The grade page in the compact idiom: a header row (MODE and the way back),
- * six field rows, each field as [name][value][-][+], and the PREVIEW strip. A
- * button steps by one and the handler clamps at the module's limit, so a field
- * already at its end simply stops. MODE opens a floating preset popup instead
- * of cycling in place; its four rows preview the preset as mini swatches and a
- * tap outside the box closes it without changing anything. The page scrolls by
- * dragging, like OPTIONS, because the last row and the strip fall below a
- * 240-line screen. */
+ * the fields the current mode uses (CUSTOM all six; GBA saturation, shadows and
+ * midtones; OFF and VIVID none, a line says so), and the PREVIEW strip. A field
+ * is two lines: its name and value, then [-] a bar [+]. The buttons step by one
+ * (holding repeats), the bar takes a tap or a drag anywhere along it; the
+ * handler clamps at the module's limit. MODE opens a floating preset popup
+ * instead of cycling in place; its four rows preview the preset as mini
+ * swatches and a tap outside the box closes it without changing anything. The
+ * page scrolls by dragging, like OPTIONS, when it is taller than the screen. */
 enum {
     COL_ROW_H = CC_CELL_H + CC_GAP,
+    COL_FIELD_H = 36, /* name and value, then the 20-line controls */
+    COL_FIELD_ROW_H = COL_FIELD_H + CC_GAP,
+    COL_CTRL_H = 20,
+    COL_BTN_W = 30,
+    COL_NOTE_H = 16,
     COL_PREVIEW_H = 30,
-    /* top margin + title + 1 header row + 6 field rows + the preview + bottom margin */
-    COLOURS_TOTAL_H = 2 + OPT_TITLE_H + 7 * COL_ROW_H + COL_PREVIEW_H + CC_MARGIN,
 };
+
+/* The fields shown in a mode: OFF keeps the raw colours and VIVID is a fixed
+ * preset, so they have none; GBA takes saturation and the two zone lifts on
+ * top of its fixed curve; CUSTOM uses all six. */
+static int ColourFieldShown(unsigned mode, int setting) {
+    if (mode == PORT_COLOUR_CUSTOM) return 1;
+    if (mode == PORT_COLOUR_GBA)
+        return setting == SS_SET_COLOUR_SATURATION || setting == SS_SET_COLOUR_SHADOWS ||
+               setting == SS_SET_COLOUR_MIDTONES;
+    return 0;
+}
+
+/* A field's limits, the same ones ColourStep clamps to. */
+static void ColourFieldRange(int setting, int* lo, int* hi) {
+    *lo = setting == SS_SET_COLOUR_GAMMA ? -20 : -50;
+    *hi = setting == SS_SET_COLOUR_GAMMA ? 20 : 50;
+}
+
+static int ColourFieldValue(const PortColourGrade* g, int setting) {
+    switch (setting) {
+        case SS_SET_COLOUR_BRIGHTNESS: return g->brightness;
+        case SS_SET_COLOUR_CONTRAST: return g->contrast;
+        case SS_SET_COLOUR_SATURATION: return g->saturation;
+        case SS_SET_COLOUR_GAMMA: return g->gamma;
+        case SS_SET_COLOUR_SHADOWS: return g->shadows;
+        case SS_SET_COLOUR_MIDTONES: return g->midtones;
+        default: return 0;
+    }
+}
 static float sColoursScroll;
 /* Whether the MODE popup was open on the previous paint, so its swatch strip
  * is remade on every (re)open, not only when the grade changes. */
@@ -759,10 +792,19 @@ static void PaintColourModePopup(const SSurf* s, TargetList* tl, int32_t top, in
 static void Compact_PaintColours(const SSurf* s, TargetList* tl, int popupOpen) {
     const int32_t top = CcContentTop(), bottom = CcContentBottom(s->h);
     FillRect(s, 0, top, s->w, bottom, CC_BG);
+    /* The PREVIEW strip stays at the bottom of the content; only what is above it scrolls. */
+    const int32_t previewTop = bottom - COL_PREVIEW_H - CC_MARGIN;
     SSurf v = *s;
     v.px = s->px + (size_t)top * (size_t)s->stride;
-    v.h = bottom - top;
-    const float maxScroll = (float)(COLOURS_TOTAL_H - v.h) > 0.0f ? (float)(COLOURS_TOTAL_H - v.h) : 0.0f;
+    v.h = previewTop - top;
+    const PortColourGrade* grade = Port_ColourGrade_Current();
+    int fieldCount = 0;
+    for (int setting = SS_SET_COLOUR_BRIGHTNESS; setting <= SS_SET_COLOUR_MIDTONES; setting++)
+        fieldCount += ColourFieldShown(grade->mode, setting);
+    /* top margin + title + the header row + the fields (or the note) + bottom margin */
+    const int32_t totalH = 2 + OPT_TITLE_H + COL_ROW_H + (fieldCount ? fieldCount * COL_FIELD_ROW_H : COL_NOTE_H) +
+                           CC_MARGIN;
+    const float maxScroll = (float)(totalH - v.h) > 0.0f ? (float)(totalH - v.h) : 0.0f;
     CScrollUpdate(&sColoursScroll, maxScroll);
     SSurf body = v;
     body.w = v.w - (maxScroll > 0.0f ? CC_SB_GUTTER : 0);
@@ -770,11 +812,6 @@ static void Compact_PaintColours(const SSurf* s, TargetList* tl, int popupOpen) 
     const int firstTarget = tl->n;
     int32_t y = 2 - (int32_t)sColoursScroll;
     const SSurf* t = &body;
-    /* OFF keeps the raw colours and VIVID is a fixed preset, so the six
-     * params have no effect in either: their values and buttons read faint
-     * rather than pretending the step did something. */
-    const PortColourGrade* grade = Port_ColourGrade_Current();
-    const int paramsIgnored = grade->mode == PORT_COLOUR_OFF || grade->mode == PORT_COLOUR_VIVID;
 
     COptTitle(t, y, "COLOURS");
     y += OPT_TITLE_H;
@@ -801,21 +838,45 @@ static void Compact_PaintColours(const SSurf* s, TargetList* tl, int popupOpen) 
         { "SHADOWS", SS_SET_COLOUR_SHADOWS },
         { "MIDTONES", SS_SET_COLOUR_MIDTONES },
     };
+    int shown = 0;
     for (int i = 0; i < 6; i++) {
+        if (!ColourFieldShown(grade->mode, kFields[i].setting)) continue;
+        shown++;
         int32_t x, w;
         char value[24];
         const uint32_t color = CompactSettingValue(kFields[i].setting, value, sizeof(value));
-        CColumn(t->w, 4, 0, 1, &x, &w);
-        CCell(t, tl, x, y, w, CC_CELL_H, kFields[i].name, "", CC_TEXT, 0, 0);
-        CColumn(t->w, 4, 1, 1, &x, &w);
-        CCell(t, tl, x, y, w, CC_CELL_H, "", value, paramsIgnored ? CC_FAINT : color, 0, 0);
-        CColumn(t->w, 4, 2, 1, &x, &w);
-        CButton(t, tl, x, y, w, CC_CELL_H, "-", paramsIgnored ? CC_FAINT : CC_TEXT, SS_ACT_COLOUR_MINUS,
+        CColumn(t->w, 1, 0, 1, &x, &w);
+        CBox(t, x, y, w, COL_FIELD_H, CC_CELL, CC_TAB);
+        CText(t, x + 4, y + 4, CC_DIM, kFields[i].name);
+        CText(t, x + w - 4 - CTextWidth(value), y + 4, color, value);
+
+        const int32_t cy = y + COL_FIELD_H - 3 - COL_CTRL_H;
+        CButton(t, tl, x + 3, cy, COL_BTN_W, COL_CTRL_H, "-", CC_TEXT, SS_ACT_COLOUR_MINUS,
                 (uint8_t)kFields[i].setting);
-        CColumn(t->w, 4, 3, 1, &x, &w);
-        CButton(t, tl, x, y, w, CC_CELL_H, "+", paramsIgnored ? CC_FAINT : CC_TEXT, SS_ACT_COLOUR_PLUS,
+        CButton(t, tl, x + w - 3 - COL_BTN_W, cy, COL_BTN_W, COL_CTRL_H, "+", CC_TEXT, SS_ACT_COLOUR_PLUS,
                 (uint8_t)kFields[i].setting);
-        y += COL_ROW_H;
+
+        /* The bar: a track, its part from the low end to the value filled, a knob at the value. */
+        int lo, hi;
+        ColourFieldRange(kFields[i].setting, &lo, &hi);
+        const int32_t bx0 = x + 3 + COL_BTN_W + 8, bx1 = x + w - 3 - COL_BTN_W - 8;
+        const int32_t by = cy + COL_CTRL_H / 2;
+        const int v = ColourFieldValue(grade, kFields[i].setting);
+        const int32_t kx = bx0 + (int32_t)((int64_t)(v - lo) * (bx1 - 1 - bx0) / (hi - lo));
+        const int32_t mid = bx0 + (bx1 - 1 - bx0) / 2;
+        FillRect(t, bx0, by - 2, bx1, by + 2, CC_CELL_EDGE);
+        FillRect(t, mid, by - 4, mid + 1, by + 4, CC_DIM); /* the neutral point */
+        FillRect(t, kx < mid ? kx : mid, by - 2, kx < mid ? mid : kx + 1, by + 2, color);
+        CBox(t, kx - 4, by - 7, 9, 14, CC_BTN, CC_BTN_EDGE);
+        /* The bar's target spans the whole control height and the gaps beside the track. */
+        AddTarget(tl, (float)(bx0 - 6), (float)cy, (float)(bx1 + 6), (float)(cy + COL_CTRL_H), SS_ACT_COLOUR_BAR,
+                  (uint8_t)kFields[i].setting);
+        y += COL_FIELD_ROW_H;
+    }
+    if (!shown) {
+        CText(t, CC_MARGIN + 1, y + 4, CC_DIM,
+              grade->mode == PORT_COLOUR_VIVID ? "VIVID IS A FIXED PRESET" : "THE GAME'S RAW COLOURS");
+        y += COL_NOTE_H;
     }
 
     /* Eight fixed in-game colours, graded at paint time. */
@@ -823,11 +884,17 @@ static void Compact_PaintColours(const SSurf* s, TargetList* tl, int popupOpen) 
         0x1385, 0x1642, 0x0D41, 0x1150, 0x4B3E, 0x7FFF, 0x71C6, 0x18DC
     };
     const int32_t swH = 12, gap = 2;
+    SSurf pv = *s;
+    pv.px = s->px + (size_t)previewTop * (size_t)s->stride;
+    pv.h = bottom - previewTop;
+    t = &pv;
+    FillRect(t, 0, 0, t->w, 1, CC_CELL_EDGE); /* where the scrolling part ends */
+    y = 4;
     const int32_t inner = t->w - 2 * CC_MARGIN;
     int32_t bw = (inner - 7 * gap) / 8;
     if (bw < 1) bw = 1;
     CText(t, CC_MARGIN + 1, y, CC_DIM, "PREVIEW");
-    const int32_t swY = y + 12;
+    const int32_t swY = y + 11;
     for (int i = 0; i < 8; i++) {
         uint8_t rgb[3];
         Port_ColourGrade_ToRgb888(grade, kSwatches[i], rgb);
@@ -837,8 +904,8 @@ static void Compact_PaintColours(const SSurf* s, TargetList* tl, int popupOpen) 
         FillRect(t, bx, swY, bx + bw, swY + swH, abgr);
     }
 
-    CScrollBar(&v, top, sColoursScroll, maxScroll, COLOURS_TOTAL_H);
-    CScrollTargets(tl, firstTarget, top, bottom);
+    CScrollBar(&v, top, sColoursScroll, maxScroll, totalH);
+    CScrollTargets(tl, firstTarget, top, previewTop);
 
     if (popupOpen) {
         /* The popup is modal over the page: drop the page's targets and add
