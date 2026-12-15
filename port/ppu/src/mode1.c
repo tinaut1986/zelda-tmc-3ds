@@ -501,6 +501,29 @@ VPPU_TLS uint8_t virtuappu_mode1_obj_semitrans[MODE1_GBA_WIDTH];
  * with obj_semitrans. */
 VPPU_TLS uint8_t virtuappu_mode1_obj_window[MODE1_GBA_WIDTH];
 
+/* Which sprite's pixel wins, per column of the scanline being drawn: (priority << 16) | (order << 8) | sub, the
+ * lowest key winning. A sprite's own pixel has order 2 * its OAM index and sub 0. A pixel raised by a later
+ * sprite (below) has that sprite's priority, order 2 * its index + 1 (just behind it) and sub its own index.
+ * render_obj_line walks the OAM from 127 down to 0, so a lower key always comes from a better pixel. */
+static VPPU_TLS uint32_t mode1_obj_order_key[MODE1_GBA_WIDTH];
+
+/* The GBA's sprite promotion, as mGBA draws it: where a sprite later in OAM with a lower priority number covers
+ * an earlier one, even with a transparent pixel, the earlier sprite's pixel takes the later one's priority. The
+ * game relies on it: on stairs (Object70) Link goes behind the floor (priority 3) and a transparent sprite the
+ * size of the opening (priority 2) brings back only the part of him inside it. Per column: the best priority of
+ * the later sprites that cover it (0xFF: none) and the lowest OAM index among those with it. */
+static VPPU_TLS uint8_t mode1_obj_promote_priority[MODE1_GBA_WIDTH];
+static VPPU_TLS uint8_t mode1_obj_promote_index[MODE1_GBA_WIDTH];
+
+/* The order key of sprite `index`'s pixel at column x, raised if a later sprite covers that column with a better
+ * priority. */
+static inline uint32_t mode1_obj_pixel_key(int x, uint8_t priority, int index) {
+    const uint8_t promoted = mode1_obj_promote_priority[x];
+    if (promoted < priority)
+        return ((uint32_t)promoted << 16) | ((uint32_t)(mode1_obj_promote_index[x] * 2 + 1) << 8) | (uint32_t)index;
+    return ((uint32_t)priority << 16) | ((uint32_t)(index * 2) << 8);
+}
+
 /* Per-pixel vertical OBJ clip (PC port "swamp sink"): the port marks which OAM
  * entries to clip (one byte per OAM index) and a waterline scanline; a marked
  * entry's pixels at line >= waterline are dropped, leaving everything else
@@ -509,10 +532,12 @@ VPPU_TLS uint8_t virtuappu_mode1_obj_window[MODE1_GBA_WIDTH];
 uint8_t virtuappu_mode1_obj_clip_mark[MODE1_GBA_OAM_COUNT];
 uint8_t virtuappu_mode1_obj_y_negative[MODE1_GBA_OAM_COUNT];
 int virtuappu_mode1_obj_clip_y;
+int virtuappu_mode1_obj_clip_top = -0x8000;
 int virtuappu_mode1_obj_clip_enable;
 uint8_t virtuappu_mode1_obj_clip_mark_staged[MODE1_GBA_OAM_COUNT];
 uint8_t virtuappu_mode1_obj_y_negative_staged[MODE1_GBA_OAM_COUNT];
 int virtuappu_mode1_obj_clip_y_staged;
+int virtuappu_mode1_obj_clip_top_staged = -0x8000;
 int virtuappu_mode1_obj_clip_enable_staged;
 /* How far each OAM entry stands out of the screen in the 3DS's stereo 3D, in quarter pixels at the full slider
  * (0: on the screen plane): what Link holds up or has just thrown (docs/stereo-3d.md). Staged and committed with
@@ -530,6 +555,7 @@ void virtuappu_mode1_commit_obj_metadata(void) {
     memcpy(virtuappu_mode1_obj_y_negative, virtuappu_mode1_obj_y_negative_staged,
            sizeof(virtuappu_mode1_obj_y_negative));
     virtuappu_mode1_obj_clip_y = virtuappu_mode1_obj_clip_y_staged;
+    virtuappu_mode1_obj_clip_top = virtuappu_mode1_obj_clip_top_staged;
     virtuappu_mode1_obj_clip_enable = virtuappu_mode1_obj_clip_enable_staged;
     memcpy(virtuappu_mode1_obj_depth, virtuappu_mode1_obj_depth_staged,
            sizeof(virtuappu_mode1_obj_depth));
@@ -1434,6 +1460,8 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
     const int obj_frame_width = mode1_frame_width;
     memset(virtuappu_mode1_obj_semitrans, 0, (size_t)obj_frame_width);
     memset(virtuappu_mode1_obj_window, 0, (size_t)obj_frame_width);
+    memset(mode1_obj_order_key, 0xFF, sizeof(uint32_t) * (size_t)obj_frame_width);
+    memset(mode1_obj_promote_priority, 0xFF, (size_t)obj_frame_width);
 
 #ifdef TMC_3DS
     const int line_object_count = mode1_obj_line_counts[line];
@@ -1542,7 +1570,20 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
         obj_palette_base = (size_t)mode1_oam_palette(attr) * 16u;
         obj_semitransparent = obj_mode == 1u;
         object_color_clipped =
-            virtuappu_mode1_obj_clip_enable && virtuappu_mode1_obj_clip_mark[i] && line >= virtuappu_mode1_obj_clip_y;
+            virtuappu_mode1_obj_clip_enable && virtuappu_mode1_obj_clip_mark[i] &&
+            (line >= virtuappu_mode1_obj_clip_y || line < virtuappu_mode1_obj_clip_top);
+
+        /* This sprite's columns raise the pixels of the earlier sprites drawn after it (lower OAM index) to its
+         * priority. Recorded before it is drawn: its own pixels are never raised by it (the same priority). */
+        /* Never to priority 0, as in the GPU renderer (add_promoted_copies): the HUD's, which WIDE moves. */
+        if (obj_mode != 2u && priority != 0u) {
+            for (int column = obj_x + sx_start; column < obj_x + sx_end; ++column) {
+                if (priority <= mode1_obj_promote_priority[column]) {
+                    mode1_obj_promote_priority[column] = priority;
+                    mode1_obj_promote_index[column] = (uint8_t)i;
+                }
+            }
+        }
 
         if (is_affine) {
             int affine_group = mode1_oam_affine_index(attr);
@@ -1620,9 +1661,13 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
                         const int screen_x = obj_x + sx + j;
                         if (obj_mode == 2u) {
                             virtuappu_mode1_obj_window[screen_x] = 1u;
-                        } else if (!object_color_clipped && priority <= priority_buffer[screen_x]) {
+                        } else if (!object_color_clipped) {
+                            const uint32_t key = mode1_obj_pixel_key(screen_x, priority, i);
+                            if (key >= mode1_obj_order_key[screen_x])
+                                continue;
+                            mode1_obj_order_key[screen_x] = key;
                             line_buffer[screen_x] = mode1_obj_abgr_lut[obj_palette_base + color_index];
-                            priority_buffer[screen_x] = priority;
+                            priority_buffer[screen_x] = (uint8_t)(key >> 16);
                             virtuappu_mode1_obj_semitrans[screen_x] = obj_semitransparent ? 1u : 0u;
                         }
                     }
@@ -1723,9 +1768,10 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
             /* OBJ-vs-OBJ: the lower priority number wins, then the lower OAM
              * index (mGBA's model, and what the GBA shows: the Crenel paths'
              * twig, priority 1, covers Link, priority 2, though Link is earlier
-             * in OAM). This loop walks i = 127..0, so a later sprite overwrites
-             * at an equal or lower priority number (0xFF: nothing drawn yet). */
-            if (priority > priority_buffer[screen_x]) {
+             * in OAM), with the priority raised by a later sprite over it
+             * (mode1_obj_promote_priority). */
+            const uint32_t key = mode1_obj_pixel_key(screen_x, priority, i);
+            if (key >= mode1_obj_order_key[screen_x]) {
                 continue;
             }
 
@@ -1737,8 +1783,9 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
             }
 
             size_t pal_idx = bpp8 ? (size_t)color_index : (obj_palette_base + color_index);
+            mode1_obj_order_key[screen_x] = key;
             line_buffer[screen_x] = mode1_obj_abgr_lut[pal_idx];
-            priority_buffer[screen_x] = priority;
+            priority_buffer[screen_x] = (uint8_t)(key >> 16);
             virtuappu_mode1_obj_semitrans[screen_x] = obj_semitransparent ? 1u : 0u;
         }
     }

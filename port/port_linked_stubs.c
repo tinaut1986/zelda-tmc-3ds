@@ -865,8 +865,9 @@ u32 GetNextFunction(Entity* this) {
             return 0;
         if (gustJarState & 8)
             return 5;
-        if (this->confusedTime != 0)
-            return 4;
+        /* No OnConfused here: the asm sends a dead enemy to OnDeath even while it is stunned.
+         * Sending it to OnConfused kept an enemy stunned by the boomerang alive after its last
+         * hit until the stun ran out (#59). */
         return 3; /* OnDeath */
     }
 
@@ -3202,7 +3203,9 @@ void Port_Widescreen_UpdateShadows(void) {
     /* The box as drawn (gCurrentWindow), not where it ends up: while it opens
      * and closes the HUD around it (the hearts) is still on screen in that
      * band, and moving the final box's band moved the hearts with it. */
-    if ((gMessage.state & MESSAGE_ACTIVE) != 0 && Port_Message_DrawnWindow(&boxX, &boxY, &boxW, &boxH)) {
+    /* Or a box ShowTextBox framed on BG0 outside gMessage (Carlov's shells and chance, #58). */
+    if (((gMessage.state & MESSAGE_ACTIVE) != 0 && Port_Message_DrawnWindow(&boxX, &boxY, &boxW, &boxH)) ||
+        Port_TextBox_DrawnWindow(&boxX, &boxY, &boxW, &boxH)) {
         int x0 = boxX * 8;
         int x1 = (boxX + boxW) * 8;
         int y0 = boxY * 8;

@@ -164,6 +164,7 @@ static bool sGpuPpuDisabled;
 
 extern uint8_t virtuappu_mode1_obj_clip_mark[MODE1_GBA_OAM_COUNT];
 extern int virtuappu_mode1_obj_clip_y;
+extern int virtuappu_mode1_obj_clip_top;
 extern int virtuappu_mode1_obj_clip_enable;
 
 typedef struct TopFrameState {
@@ -359,6 +360,7 @@ static void FillPreparedFrameView(PpuGpu3DSFrameView* view) {
     view->objClipEnable = virtuappu_mode1_obj_clip_enable;
     view->objClipMark = virtuappu_mode1_obj_clip_mark;
     view->objClipY = virtuappu_mode1_obj_clip_y;
+    view->objClipTop = virtuappu_mode1_obj_clip_top;
     view->objDepth = virtuappu_mode1_obj_depth;
     view->objDepthTop = virtuappu_mode1_obj_depth_top;
     view->objSupport = Stereo3DS_WorldScene();

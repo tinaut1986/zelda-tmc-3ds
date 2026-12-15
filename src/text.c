@@ -15,6 +15,7 @@ extern void UnpackTextNibbles(void*, u8*);
 #include "port_rom.h"
 #include "port_asset_loader.h"
 #include "port_text_variables.h"
+void Port_TextBox_NoteFrame(const unsigned short* frame, int width, int height); /* src/message.c, #58 */
 #include <stdio.h>
 #define gUnk_02036AD8 (*(u8*)&gEwram[0x36AD8])
 #define gUnk_02036A58 (*(u8*)&gEwram[0x36A58])
@@ -703,6 +704,9 @@ u32 ShowTextBox(uintptr_t textIndexOrPtr, const Font* paramFont) {
             uVar8 = uVar8 >> 3;
             textIndexOrPtr = font.gfx_src;
             DispMessageFrame(puVar9, uVar8, iVar10, textIndexOrPtr);
+#ifdef PC_PORT
+            Port_TextBox_NoteFrame(puVar9, (int)uVar8 + 2, (int)iVar10 + 2);
+#endif
             puVar9 = puVar9 + 1;
             font.gfx_src = font.gfx_src + 7;
             textIndexOrPtr = font.gfx_src - 1;
