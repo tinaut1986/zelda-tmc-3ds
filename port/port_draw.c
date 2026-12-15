@@ -43,6 +43,14 @@ static void RenderSpritePieces(const u8* data, s16 baseX, s16 baseY, u32 flags, 
 
 /* Set true only while rendering the player; drives the swamp-sink body clip. */
 static int sRenderingPlayer = 0;
+/* Link on stairs (PlayerUseEntrance): he goes behind every BG (priority 3) and Object70's transparent sprite over
+ * the opening raises the part of him inside it (the sprite promotion in the renderers). The stairs sit against the
+ * room's top edge, which on the GBA is the screen's: in a taller view (WIDE, FULL VIEW) the top of his cap, above the
+ * room over nothing, showed while he went in and came out (#54). While that Object70 is drawn, and for half a second
+ * after it goes (it is deleted as he steps out, his cap still above the edge), his pieces are clipped at the room's
+ * top edge. */
+#define STAIR_CLIP_FRAMES 30
+static int sStairClipFrames = 0;
 /* The stereo 3D depth of what is being rendered, quarter pixels (virtuappu_mode1_obj_depth, docs/stereo-3d.md):
  * what Link holds up or has just thrown stands out of the screen. */
 static u8 sRenderingDepth = 0;
@@ -594,6 +602,10 @@ static void RenderSpritePieces(const u8* data, /* pointer to frame data (count b
         sBossGroundNext = -0x7fffffff;
         sBossTop = sBossTopNext;
         sBossTopNext = 0x7fffffff;
+        virtuappu_mode1_obj_clip_y_staged = 0x7fff;
+        virtuappu_mode1_obj_clip_top_staged = -0x8000;
+        if (sStairClipFrames > 0)
+            sStairClipFrames--;
         memset(virtuappu_mode1_obj_clip_mark_staged, 0, MODE1_GBA_OAM_COUNT);
         memset(virtuappu_mode1_obj_y_negative_staged, 0, MODE1_GBA_OAM_COUNT);
         memset(virtuappu_mode1_obj_depth_staged, 0, MODE1_GBA_OAM_COUNT);
@@ -610,6 +622,11 @@ static void RenderSpritePieces(const u8* data, /* pointer to frame data (count b
         if (sub > 8)
             sub = 8; /* keep him ~knee/waist deep at most — never head-only */
         virtuappu_mode1_obj_clip_y_staged = (int)baseY - sub;
+        virtuappu_mode1_obj_clip_enable_staged = 1;
+    }
+    const int sStairClipActive = sRenderingPlayer && sStairClipFrames > 0;
+    if (sStairClipActive) {
+        virtuappu_mode1_obj_clip_top_staged = (int)gRoomControls.origin_y - (int)gRoomControls.scroll_y;
         virtuappu_mode1_obj_clip_enable_staged = 1;
     }
     /* OAM entries start at offset 0x20 in OAMControls, each 8 bytes */
@@ -784,7 +801,7 @@ static void RenderSpritePieces(const u8* data, /* pointer to frame data (count b
 
         /* Swamp sink: mark this player OAM entry for the per-pixel waterline
          * clip in ViruaPPU (see RenderSpritePieces top + port_gba_mem). */
-        if (sSwampClipActive)
+        if (sSwampClipActive || sStairClipActive)
             virtuappu_mode1_obj_clip_mark_staged[updated & 0x7F] = 1;
         /* The HUD's sprites (priority 0) take no depth from their pieces' height: they keep the entity's own (none for a HUD element), and with it the
          * layer's, which is in front of the world's whatever the world does. */
@@ -1413,6 +1430,8 @@ static int JoinSiblingEntities(Entity* entity, s32 x, s32 y) {
 #endif
 
 static void DrawEntitySpritesOf(Entity* entity, s32 x, s32 y, u32 flags, u16 extra) {
+    if (entity->kind == OBJECT && entity->id == OBJECT_70 && entity->type != 0)
+        sStairClipFrames = STAIR_CLIP_FRAMES + 1; /* +1: counted down at the next frame's first sprite */
     s8 renderMode = (s8)entity->spriteAnimation[2]; /* offset 0x28 */
 
     extern PlayerEntity gPlayerEntity;
