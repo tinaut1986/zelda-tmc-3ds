@@ -114,10 +114,13 @@ extern const uint32_t* virtuappu_mode1_bg1_picture;
 extern uint8_t virtuappu_mode1_obj_y_negative[MODE1_GBA_OAM_COUNT];
 extern uint8_t virtuappu_mode1_obj_clip_mark[MODE1_GBA_OAM_COUNT];
 extern int virtuappu_mode1_obj_clip_y;
+/* A marked entry's pixels above this line are dropped too (Link on stairs: port_draw.c). */
+extern int virtuappu_mode1_obj_clip_top;
 extern int virtuappu_mode1_obj_clip_enable;
 extern uint8_t virtuappu_mode1_obj_y_negative_staged[MODE1_GBA_OAM_COUNT];
 extern uint8_t virtuappu_mode1_obj_clip_mark_staged[MODE1_GBA_OAM_COUNT];
 extern int virtuappu_mode1_obj_clip_y_staged;
+extern int virtuappu_mode1_obj_clip_top_staged;
 extern int virtuappu_mode1_obj_clip_enable_staged;
 /* Each OAM entry's stereo 3D depth, quarter pixels (what Link holds up or has thrown). */
 extern uint8_t virtuappu_mode1_obj_depth[MODE1_GBA_OAM_COUNT];
