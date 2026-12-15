@@ -21,6 +21,7 @@
 #endif
 
 #include "virtuappu.h"
+#include "port_color_grade.h"
 
 virtuappu_mode1_pre_line_fn virtuappu_mode1_pre_line_callback = NULL;
 
@@ -500,6 +501,29 @@ VPPU_TLS uint8_t virtuappu_mode1_obj_semitrans[MODE1_GBA_WIDTH];
  * with obj_semitrans. */
 VPPU_TLS uint8_t virtuappu_mode1_obj_window[MODE1_GBA_WIDTH];
 
+/* Which sprite's pixel wins, per column of the scanline being drawn: (priority << 16) | (order << 8) | sub, the
+ * lowest key winning. A sprite's own pixel has order 2 * its OAM index and sub 0. A pixel raised by a later
+ * sprite (below) has that sprite's priority, order 2 * its index + 1 (just behind it) and sub its own index.
+ * render_obj_line walks the OAM from 127 down to 0, so a lower key always comes from a better pixel. */
+static VPPU_TLS uint32_t mode1_obj_order_key[MODE1_GBA_WIDTH];
+
+/* The GBA's sprite promotion, as mGBA draws it: where a sprite later in OAM with a lower priority number covers
+ * an earlier one, even with a transparent pixel, the earlier sprite's pixel takes the later one's priority. The
+ * game relies on it: on stairs (Object70) Link goes behind the floor (priority 3) and a transparent sprite the
+ * size of the opening (priority 2) brings back only the part of him inside it. Per column: the best priority of
+ * the later sprites that cover it (0xFF: none) and the lowest OAM index among those with it. */
+static VPPU_TLS uint8_t mode1_obj_promote_priority[MODE1_GBA_WIDTH];
+static VPPU_TLS uint8_t mode1_obj_promote_index[MODE1_GBA_WIDTH];
+
+/* The order key of sprite `index`'s pixel at column x, raised if a later sprite covers that column with a better
+ * priority. */
+static inline uint32_t mode1_obj_pixel_key(int x, uint8_t priority, int index) {
+    const uint8_t promoted = mode1_obj_promote_priority[x];
+    if (promoted < priority)
+        return ((uint32_t)promoted << 16) | ((uint32_t)(mode1_obj_promote_index[x] * 2 + 1) << 8) | (uint32_t)index;
+    return ((uint32_t)priority << 16) | ((uint32_t)(index * 2) << 8);
+}
+
 /* Per-pixel vertical OBJ clip (PC port "swamp sink"): the port marks which OAM
  * entries to clip (one byte per OAM index) and a waterline scanline; a marked
  * entry's pixels at line >= waterline are dropped, leaving everything else
@@ -508,10 +532,12 @@ VPPU_TLS uint8_t virtuappu_mode1_obj_window[MODE1_GBA_WIDTH];
 uint8_t virtuappu_mode1_obj_clip_mark[MODE1_GBA_OAM_COUNT];
 uint8_t virtuappu_mode1_obj_y_negative[MODE1_GBA_OAM_COUNT];
 int virtuappu_mode1_obj_clip_y;
+int virtuappu_mode1_obj_clip_top = -0x8000;
 int virtuappu_mode1_obj_clip_enable;
 uint8_t virtuappu_mode1_obj_clip_mark_staged[MODE1_GBA_OAM_COUNT];
 uint8_t virtuappu_mode1_obj_y_negative_staged[MODE1_GBA_OAM_COUNT];
 int virtuappu_mode1_obj_clip_y_staged;
+int virtuappu_mode1_obj_clip_top_staged = -0x8000;
 int virtuappu_mode1_obj_clip_enable_staged;
 /* How far each OAM entry stands out of the screen in the 3DS's stereo 3D, in quarter pixels at the full slider
  * (0: on the screen plane): what Link holds up or has just thrown (docs/stereo-3d.md). Staged and committed with
@@ -529,6 +555,7 @@ void virtuappu_mode1_commit_obj_metadata(void) {
     memcpy(virtuappu_mode1_obj_y_negative, virtuappu_mode1_obj_y_negative_staged,
            sizeof(virtuappu_mode1_obj_y_negative));
     virtuappu_mode1_obj_clip_y = virtuappu_mode1_obj_clip_y_staged;
+    virtuappu_mode1_obj_clip_top = virtuappu_mode1_obj_clip_top_staged;
     virtuappu_mode1_obj_clip_enable = virtuappu_mode1_obj_clip_enable_staged;
     memcpy(virtuappu_mode1_obj_depth, virtuappu_mode1_obj_depth_staged,
            sizeof(virtuappu_mode1_obj_depth));
@@ -569,38 +596,81 @@ static bool mode1_bg_token_pairs_initialized;
 static uint16_t mode1_bg_palette_source_cache[MODE1_PALETTE_COLORS];
 static uint16_t mode1_obj_palette_source_cache[MODE1_PALETTE_COLORS];
 static bool mode1_palette_source_initialized;
-static bool mode1_palette_source_color_correction;
-static bool mode1_color_correction;
-static const uint8_t mode1_gba_lcd_lut[32] = {
-    0, 0, 0, 0, 1, 2, 4, 8, 13, 19, 25, 32, 39, 46, 54, 63,
-    71, 80, 90, 100, 110, 120, 131, 142, 154, 165, 178, 190, 203, 216, 229, 243,
-};
+/* The grade epoch the palette caches and the colour LUT copy below were built
+ * under; a change means the palettes must be converted again. */
+static unsigned mode1_palette_source_epoch;
+static unsigned mode1_color_lut_epoch = ~0u;
+static uint8_t mode1_color_lut[32];
+static int16_t mode1_color_zone_adj[256];
+static int mode1_color_sat_factor = 256;
+static bool mode1_color_has_saturation;
+static bool mode1_color_has_zone;
 #ifdef TMC_3DS
 static uint8_t mode1_obj_line_indices[MODE1_GBA_HEIGHT][MODE1_GBA_OAM_COUNT];
 static uint8_t mode1_obj_line_counts[MODE1_GBA_HEIGHT];
 #endif
 
 uint32_t virtuappu_mode1_rgb555_to_abgr8888(uint16_t color) {
+    const unsigned epoch = Port_ColourGrade_Epoch();
     uint8_t r5 = (uint8_t)(color & 0x1Fu);
     uint8_t g5 = (uint8_t)((color >> 5u) & 0x1Fu);
     uint8_t b5 = (uint8_t)((color >> 10u) & 0x1Fu);
-    uint8_t r = mode1_color_correction ? mode1_gba_lcd_lut[r5] : (uint8_t)(r5 << 3u);
-    uint8_t g = mode1_color_correction ? mode1_gba_lcd_lut[g5] : (uint8_t)(g5 << 3u);
-    uint8_t b = mode1_color_correction ? mode1_gba_lcd_lut[b5] : (uint8_t)(b5 << 3u);
+    unsigned r, g, b;
+
+    if (epoch != mode1_color_lut_epoch) {
+        const PortColourGrade* grade = Port_ColourGrade_Current();
+        Port_ColourGrade_ChannelLut(grade, mode1_color_lut);
+        Port_ColourGrade_LumaAdjust(grade, mode1_color_zone_adj);
+        /* Same mix as PpuGpu3DS_PackRgba5551 and ApplySaturation: the module's
+         * 8.8 luma-preserving saturation, skipped when it is neutral. OFF keeps
+         * the raw curve with no mix, so the old expansion stays bit-exact. The
+         * zone lift is skipped when every table entry is zero, which also covers
+         * OFF and VIVID (its preset zones are neutral). */
+        mode1_color_has_saturation = grade->mode != PORT_COLOUR_OFF && grade->saturation != 0;
+        mode1_color_sat_factor = ((50 + grade->saturation) * 256) / 50;
+        mode1_color_has_zone = false;
+        for (int i = 0; i < 256; ++i) {
+            if (mode1_color_zone_adj[i] != 0) {
+                mode1_color_has_zone = true;
+                break;
+            }
+        }
+        mode1_color_lut_epoch = epoch;
+    }
+    r = mode1_color_lut[r5];
+    g = mode1_color_lut[g5];
+    b = mode1_color_lut[b5];
+    if (mode1_color_has_saturation || mode1_color_has_zone) {
+        const unsigned luma = (299u * r + 587u * g + 114u * b) / 1000u;
+        if (mode1_color_has_saturation) {
+            const int mr = (int)luma + ((((int)r - (int)luma) * mode1_color_sat_factor) >> 8);
+            const int mg = (int)luma + ((((int)g - (int)luma) * mode1_color_sat_factor) >> 8);
+            const int mb = (int)luma + ((((int)b - (int)luma) * mode1_color_sat_factor) >> 8);
+            r = (unsigned)(mr < 0 ? 0 : (mr > 255 ? 255 : mr));
+            g = (unsigned)(mg < 0 ? 0 : (mg > 255 ? 255 : mg));
+            b = (unsigned)(mb < 0 ? 0 : (mb > 255 ? 255 : mb));
+        }
+        if (mode1_color_has_zone) {
+            const int adj = mode1_color_zone_adj[luma];
+            const int zr = (int)r + adj;
+            const int zg = (int)g + adj;
+            const int zb = (int)b + adj;
+            r = (unsigned)(zr < 0 ? 0 : (zr > 255 ? 255 : zr));
+            g = (unsigned)(zg < 0 ? 0 : (zg > 255 ? 255 : zg));
+            b = (unsigned)(zb < 0 ? 0 : (zb > 255 ? 255 : zb));
+        }
+    }
 
     return 0xFF000000u | ((uint32_t)b << 16u) | ((uint32_t)g << 8u) | (uint32_t)r;
-}
-
-void virtuappu_mode1_set_color_correction(bool enabled) {
-    mode1_color_correction = enabled;
 }
 
 /* Convert the current BG + OBJ palette RAM into the ABGR8888 LUTs. Call once
  * per frame after the palette is final (post pre-line callback) and before the
  * parallel scanline render. */
 static void virtuappu_mode1_publish_palette_luts(void) {
+    const unsigned correctionEpoch = Port_ColourGrade_Epoch();
     const bool correction_changed =
-        !mode1_palette_source_initialized || mode1_palette_source_color_correction != mode1_color_correction;
+        !mode1_palette_source_initialized || mode1_palette_source_epoch != correctionEpoch;
     const bool bg_changed = correction_changed || memcmp(mode1_bg_palette_source_cache, mode1_memory.bg_palette,
                                    sizeof(mode1_bg_palette_source_cache)) != 0;
     const bool obj_changed = correction_changed || memcmp(mode1_obj_palette_source_cache, mode1_memory.obj_palette,
@@ -619,7 +689,7 @@ static void virtuappu_mode1_publish_palette_luts(void) {
         memcpy(mode1_obj_palette_source_cache, mode1_memory.obj_palette, sizeof(mode1_obj_palette_source_cache));
     }
     mode1_palette_source_initialized = true;
-    mode1_palette_source_color_correction = mode1_color_correction;
+    mode1_palette_source_epoch = correctionEpoch;
 
     if (!mode1_old3ds_profile) {
         for (unsigned bank = 0; (bg_changed || !mode1_bg_pair_palette_initialized) && bank < 16u; ++bank) {
@@ -1390,6 +1460,8 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
     const int obj_frame_width = mode1_frame_width;
     memset(virtuappu_mode1_obj_semitrans, 0, (size_t)obj_frame_width);
     memset(virtuappu_mode1_obj_window, 0, (size_t)obj_frame_width);
+    memset(mode1_obj_order_key, 0xFF, sizeof(uint32_t) * (size_t)obj_frame_width);
+    memset(mode1_obj_promote_priority, 0xFF, (size_t)obj_frame_width);
 
 #ifdef TMC_3DS
     const int line_object_count = mode1_obj_line_counts[line];
@@ -1498,7 +1570,20 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
         obj_palette_base = (size_t)mode1_oam_palette(attr) * 16u;
         obj_semitransparent = obj_mode == 1u;
         object_color_clipped =
-            virtuappu_mode1_obj_clip_enable && virtuappu_mode1_obj_clip_mark[i] && line >= virtuappu_mode1_obj_clip_y;
+            virtuappu_mode1_obj_clip_enable && virtuappu_mode1_obj_clip_mark[i] &&
+            (line >= virtuappu_mode1_obj_clip_y || line < virtuappu_mode1_obj_clip_top);
+
+        /* This sprite's columns raise the pixels of the earlier sprites drawn after it (lower OAM index) to its
+         * priority. Recorded before it is drawn: its own pixels are never raised by it (the same priority). */
+        /* Never to priority 0, as in the GPU renderer (add_promoted_copies): the HUD's, which WIDE moves. */
+        if (obj_mode != 2u && priority != 0u) {
+            for (int column = obj_x + sx_start; column < obj_x + sx_end; ++column) {
+                if (priority <= mode1_obj_promote_priority[column]) {
+                    mode1_obj_promote_priority[column] = priority;
+                    mode1_obj_promote_index[column] = (uint8_t)i;
+                }
+            }
+        }
 
         if (is_affine) {
             int affine_group = mode1_oam_affine_index(attr);
@@ -1576,9 +1661,13 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
                         const int screen_x = obj_x + sx + j;
                         if (obj_mode == 2u) {
                             virtuappu_mode1_obj_window[screen_x] = 1u;
-                        } else if (!object_color_clipped && priority <= priority_buffer[screen_x]) {
+                        } else if (!object_color_clipped) {
+                            const uint32_t key = mode1_obj_pixel_key(screen_x, priority, i);
+                            if (key >= mode1_obj_order_key[screen_x])
+                                continue;
+                            mode1_obj_order_key[screen_x] = key;
                             line_buffer[screen_x] = mode1_obj_abgr_lut[obj_palette_base + color_index];
-                            priority_buffer[screen_x] = priority;
+                            priority_buffer[screen_x] = (uint8_t)(key >> 16);
                             virtuappu_mode1_obj_semitrans[screen_x] = obj_semitransparent ? 1u : 0u;
                         }
                     }
@@ -1679,9 +1768,10 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
             /* OBJ-vs-OBJ: the lower priority number wins, then the lower OAM
              * index (mGBA's model, and what the GBA shows: the Crenel paths'
              * twig, priority 1, covers Link, priority 2, though Link is earlier
-             * in OAM). This loop walks i = 127..0, so a later sprite overwrites
-             * at an equal or lower priority number (0xFF: nothing drawn yet). */
-            if (priority > priority_buffer[screen_x]) {
+             * in OAM), with the priority raised by a later sprite over it
+             * (mode1_obj_promote_priority). */
+            const uint32_t key = mode1_obj_pixel_key(screen_x, priority, i);
+            if (key >= mode1_obj_order_key[screen_x]) {
                 continue;
             }
 
@@ -1693,8 +1783,9 @@ void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffe
             }
 
             size_t pal_idx = bpp8 ? (size_t)color_index : (obj_palette_base + color_index);
+            mode1_obj_order_key[screen_x] = key;
             line_buffer[screen_x] = mode1_obj_abgr_lut[pal_idx];
-            priority_buffer[screen_x] = priority;
+            priority_buffer[screen_x] = (uint8_t)(key >> 16);
             virtuappu_mode1_obj_semitrans[screen_x] = obj_semitransparent ? 1u : 0u;
         }
     }

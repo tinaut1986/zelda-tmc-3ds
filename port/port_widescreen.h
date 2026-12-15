@@ -96,6 +96,10 @@ int Port_Widescreen_HudTargetViewHeight(void);
 int Port_Widescreen_ShadowsLive(void);
 /* src/message.c: the text box as drawn now, in BG0 tiles with its border. */
 int Port_Message_DrawnWindow(int* x, int* y, int* width, int* height);
+/* src/message.c: the last framed box ShowTextBox (src/text.c) drew on BG0 outside gMessage (Carlov's shells and
+ * chance, #58), in BG0 tiles with its border, while its corner is still on BG0. */
+void Port_TextBox_NoteFrame(const unsigned short* frame, int width, int height);
+int Port_TextBox_DrawnWindow(int* x, int* y, int* width, int* height);
 
 /* The iris fade's WIN0 table (src/fade.c): SetVBlankDMA forgets the table it is
  * handed, the fade notes its circle after building one. Win0Lines fills

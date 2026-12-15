@@ -1,5 +1,6 @@
 #include <math.h>
 #include "port_ppu_gpu_3ds_model.h"
+#include "port_color_grade.h"
 #include "port_zone_tiles.h"
 #include "sprite_lean_3ds.h"
 #include "sprite_support_3ds.h"
@@ -90,26 +91,64 @@ static const uint8_t kTileMorton[64] = {
     42, 43, 46, 47, 58, 59, 62, 63
 };
 
-/* The GBA LCD's response (mode1.c's lut, 8-bit): applied per channel when the
- * COLOURS option is on. Toggling it bumps every palette generation, so the
+/* The colour grade (port_color_grade.h) applied per channel when it is on:
+ * OFF expands raw (x << 3), GBA walks the LCD curve, CUSTOM the player's own.
+ * The 32-entry LUT copy is rebuilt only when the grade's epoch moves; the
+ * saturation mix is the module's 8.8 luma mix, skipped when it is neutral.
+ * A grade change bumps the palette generations (CacheBeginFrame), so the
  * atlas and the view rings decode again. */
-static const uint8_t kLcdLut[32] = {
-    0, 0, 0, 0, 1, 2, 4, 8, 13, 19, 25, 32, 39, 46, 54, 63,
-    71, 80, 90, 100, 110, 120, 131, 142, 154, 165, 178, 190, 203, 216, 229, 243,
-};
-static bool sColorCorrection, sColorCorrectionApplied;
+static unsigned sColourEpoch = ~0u;
+static uint8_t sColourLut[32];
+static int16_t sColourZoneAdj[256];
+static int sColourSatFactor = 256;
+static bool sColourHasSaturation;
+static bool sColourHasZone;
 
-void PpuGpu3DS_SetColorCorrection(bool enabled) {
-    sColorCorrection = enabled;
+static void refresh_colour_grade(void) {
+    const PortColourGrade* grade = Port_ColourGrade_Current();
+    Port_ColourGrade_ChannelLut(grade, sColourLut);
+    Port_ColourGrade_LumaAdjust(grade, sColourZoneAdj);
+    sColourHasSaturation = grade->mode != PORT_COLOUR_OFF && grade->saturation != 0;
+    sColourSatFactor = ((50 + grade->saturation) * 256) / 50;
+    sColourHasZone = false;
+    for (int i = 0; i < 256; ++i) {
+        if (sColourZoneAdj[i] != 0) {
+            sColourHasZone = true;
+            break;
+        }
+    }
+    sColourEpoch = Port_ColourGrade_Epoch();
 }
 
 uint16_t PpuGpu3DS_PackRgba5551(uint16_t gbaColor, bool opaque) {
-    unsigned r = gbaColor & 0x1fu, g = (gbaColor >> 5u) & 0x1fu, b = (gbaColor >> 10u) & 0x1fu;
-    if (sColorCorrection) {
-        r = kLcdLut[r] >> 3u;
-        g = kLcdLut[g] >> 3u;
-        b = kLcdLut[b] >> 3u;
+    unsigned r, g, b;
+    if (sColourEpoch != Port_ColourGrade_Epoch()) refresh_colour_grade();
+    r = sColourLut[gbaColor & 0x1fu];
+    g = sColourLut[(gbaColor >> 5u) & 0x1fu];
+    b = sColourLut[(gbaColor >> 10u) & 0x1fu];
+    if (sColourHasSaturation || sColourHasZone) {
+        const unsigned luma = (299u * r + 587u * g + 114u * b) / 1000u;
+        if (sColourHasSaturation) {
+            const int mr = (int)luma + ((((int)r - (int)luma) * sColourSatFactor) >> 8);
+            const int mg = (int)luma + ((((int)g - (int)luma) * sColourSatFactor) >> 8);
+            const int mb = (int)luma + ((((int)b - (int)luma) * sColourSatFactor) >> 8);
+            r = (unsigned)(mr < 0 ? 0 : (mr > 255 ? 255 : mr));
+            g = (unsigned)(mg < 0 ? 0 : (mg > 255 ? 255 : mg));
+            b = (unsigned)(mb < 0 ? 0 : (mb > 255 ? 255 : mb));
+        }
+        if (sColourHasZone) {
+            const int adj = sColourZoneAdj[luma];
+            const int zr = (int)r + adj;
+            const int zg = (int)g + adj;
+            const int zb = (int)b + adj;
+            r = (unsigned)(zr < 0 ? 0 : (zr > 255 ? 255 : zr));
+            g = (unsigned)(zg < 0 ? 0 : (zg > 255 ? 255 : zg));
+            b = (unsigned)(zb < 0 ? 0 : (zb > 255 ? 255 : zb));
+        }
     }
+    r >>= 3u;
+    g >>= 3u;
+    b >>= 3u;
     return (uint16_t)((r << 11u) | (g << 6u) | (b << 1u) | (opaque ? 1u : 0u));
 }
 
@@ -210,14 +249,18 @@ void PpuGpu3DS_CacheBeginFrame(PpuGpu3DSCache* cache, const uint16_t* bgPalette,
     /* Slots used during this frame are the most recent entries in the LRU
      * order, so eviction recognizes them by lastUseFrame without a sweep. */
     cache->exhausted = false;
-    if (sColorCorrectionApplied != sColorCorrection) {
-        sColorCorrectionApplied = sColorCorrection;
-        for (unsigned bank = 0; bank < 16u; ++bank) {
-            ++cache->bgBankGeneration[bank];
-            ++cache->objBankGeneration[bank];
+    {
+        static unsigned appliedEpoch = ~0u;
+        const unsigned epoch = Port_ColourGrade_Epoch();
+        if (appliedEpoch != epoch) {
+            appliedEpoch = epoch;
+            for (unsigned bank = 0; bank < 16u; ++bank) {
+                ++cache->bgBankGeneration[bank];
+                ++cache->objBankGeneration[bank];
+            }
+            ++cache->bg256Generation;
+            ++cache->obj256Generation;
         }
-        ++cache->bg256Generation;
-        ++cache->obj256Generation;
     }
     sBgPaletteShadowProbe = cache->bgPalette;
     update_palette(cache->bgPalette, cache->bgBankGeneration, &cache->bg256Generation,
@@ -571,6 +614,11 @@ typedef struct PpuGpu3DSObj {
     uint8_t priority, palette, mode, index;
     bool affine, bpp8, hflip, vflip, doubleSize;
     int16_t pa, pb, pc, pd;
+    /* Its place among the sprites, lowest in front: priority * 128 + OAM index, or for a raised copy (see
+     * add_promoted_copies) the raising sprite's place plus a half, just behind it. */
+    float order;
+    /* What it may cover, in view pixels: the whole screen, or for a raised copy the raising sprite's box. */
+    int clipLeft, clipTop, clipRight, clipBottom;
 } PpuGpu3DSObj;
 
 typedef struct PpuGpu3DSRegion {
@@ -613,6 +661,11 @@ static bool read_obj(const PpuGpu3DSFrameView* frame, unsigned index,
         .doubleSize = affine && (attr0 & (1u << 9u)) != 0,
         .pa = 0x100,
         .pd = 0x100,
+        .order = (float)(((attr2 >> 10u) & 3u) * MODE1_GBA_OAM_COUNT + index),
+        .clipLeft = -0x8000,
+        .clipTop = -0x8000,
+        .clipRight = 0x7fff,
+        .clipBottom = 0x7fff,
     };
     obj->boundsWidth = obj->width * (obj->doubleSize ? 2 : 1);
     obj->boundsHeight = obj->height * (obj->doubleSize ? 2 : 1);
@@ -633,17 +686,61 @@ static bool read_obj(const PpuGpu3DSFrameView* frame, unsigned index,
  * entries for every band and every priority -- over 100k decodes on a frame
  * with per-line HDMA. The frame decodes them once and the loops walk the
  * result. Entries stay in OAM order so draw order is unchanged. */
+/* At most this many raised copies a frame (add_promoted_copies); more are left out. */
+enum { PPU_GPU3DS_PROMOTED_MAX = 32 };
+
 typedef struct PpuGpu3DSOamSet {
-    PpuGpu3DSObj entries[MODE1_GBA_OAM_COUNT];
+    /* The OAM's sprites (count), then their raised copies (promotedCount), only reached through byPriority. */
+    PpuGpu3DSObj entries[MODE1_GBA_OAM_COUNT + PPU_GPU3DS_PROMOTED_MAX];
     unsigned count;
+    unsigned promotedCount;
     /* The draw loops run priority-major and walk every entry inside each band,
      * so a frame with per-line HDMA filtered all 128 entries four times per
      * band. Bucketing once per frame leaves each entry visited only in the
      * priority that will draw it; the buckets keep the descending order the
      * loops used, so draw order is unchanged. */
-    uint8_t byPriority[4][MODE1_GBA_OAM_COUNT];
+    uint8_t byPriority[4][MODE1_GBA_OAM_COUNT + PPU_GPU3DS_PROMOTED_MAX];
     uint8_t priorityCount[4];
 } PpuGpu3DSOamSet;
+
+/* The GBA's sprite promotion, as mGBA draws it (and the CPU renderer, mode1_obj_promote_priority): where a sprite
+ * later in OAM with a lower priority number covers an earlier one, even with a transparent pixel, the earlier
+ * sprite's pixel takes the later one's priority. On stairs (Object70) Link goes behind the floor (priority 3) and
+ * a transparent sprite the size of the opening (priority 2) brings back the part of him inside it.
+ *
+ * Each such pair gets a copy of the earlier sprite inside the later one's box, at its priority and just behind it
+ * in order: the later sprite's own pixels still cover it, as on the GBA, where they replace the earlier sprite's. */
+static void add_promoted_copies(PpuGpu3DSOamSet* set) {
+    set->promotedCount = 0;
+    for (unsigned early = 0; early < set->count; ++early) {
+        const PpuGpu3DSObj* lower = &set->entries[early];
+        if (lower->mode == 2u || lower->priority <= 1u) continue;
+        for (unsigned late = early + 1u; late < set->count; ++late) {
+            const PpuGpu3DSObj* upper = &set->entries[late];
+            /* Never to priority 0: that is the HUD's, which the port moves in WIDE (a copy raised by a heart
+             * showed a sliver of a door beside it). On the GBA a raise to 0 only changes what BG0 covers. */
+            if (upper->mode == 2u || upper->priority == 0u || upper->priority >= lower->priority) continue;
+            const int left = lower->x > upper->x ? lower->x : upper->x;
+            const int right = lower->x + lower->boundsWidth < upper->x + upper->boundsWidth
+                                      ? lower->x + lower->boundsWidth
+                                      : upper->x + upper->boundsWidth;
+            const int top = lower->y > upper->y ? lower->y : upper->y;
+            const int bottom = lower->y + lower->boundsHeight < upper->y + upper->boundsHeight
+                                       ? lower->y + lower->boundsHeight
+                                       : upper->y + upper->boundsHeight;
+            if (left >= right || top >= bottom) continue;
+            if (set->promotedCount == PPU_GPU3DS_PROMOTED_MAX) return;
+            PpuGpu3DSObj* copy = &set->entries[set->count + set->promotedCount++];
+            *copy = *lower;
+            copy->priority = upper->priority;
+            copy->order = upper->order + 0.5f;
+            copy->clipLeft = left;
+            copy->clipRight = right;
+            copy->clipTop = top;
+            copy->clipBottom = bottom;
+        }
+    }
+}
 
 static void build_oam_set(const PpuGpu3DSFrameView* frame,
                           PpuGpu3DSOamSet* set) {
@@ -655,7 +752,8 @@ static void build_oam_set(const PpuGpu3DSFrameView* frame,
         if (read_obj(frame, index, &set->entries[set->count]))
             ++set->count;
     }
-    for (int index = (int)set->count - 1; index >= 0; --index) {
+    add_promoted_copies(set);
+    for (int index = (int)(set->count + set->promotedCount) - 1; index >= 0; --index) {
         const PpuGpu3DSObj* obj = &set->entries[index];
         if (obj->mode == 2u) continue;
         const unsigned priority = obj->priority & 3u;
@@ -669,8 +767,7 @@ static void build_oam_set(const PpuGpu3DSFrameView* frame,
  * Crenel paths' twig (priority 1, after Link in OAM) covers Link (priority 2) as on the GBA. Index alone let
  * the earlier sprite win over a later one in front of it. */
 static float obj_order_depth(const PpuGpu3DSObj* obj) {
-    const unsigned order = (obj->priority & 3u) * MODE1_GBA_OAM_COUNT + obj->index;
-    return -(float)(4u * MODE1_GBA_OAM_COUNT - order) * (1.0f / (4.0f * MODE1_GBA_OAM_COUNT + 1.0f));
+    return -((float)(4u * MODE1_GBA_OAM_COUNT) - obj->order) * (1.0f / (4.0f * MODE1_GBA_OAM_COUNT + 1.0f));
 }
 
 static bool window_vertical_active(uint16_t dispcnt, uint16_t enable,
@@ -3424,13 +3521,19 @@ static bool build_obj(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
             obj->y + obj->boundsHeight < bandBottom
                     ? obj->y + obj->boundsHeight
                     : bandBottom;
+    if (clipLeft < obj->clipLeft) clipLeft = obj->clipLeft;
+    if (clipRight > obj->clipRight) clipRight = obj->clipRight;
+    if (clipTop < obj->clipTop) clipTop = obj->clipTop;
+    if (clipBottom > obj->clipBottom) clipBottom = obj->clipBottom;
     if (clipLeft < 0) clipLeft = 0;
     if (clipRight > (int)frame->width) clipRight = (int)frame->width;
     if (clipTop < 0) clipTop = 0;
     if (clipBottom > (int)frame->height) clipBottom = (int)frame->height;
     if (!stencilOnly && frame->objClipEnable && frame->objClipMark &&
-        frame->objClipMark[obj->index] && clipBottom > frame->objClipY)
-        clipBottom = frame->objClipY;
+        frame->objClipMark[obj->index]) {
+        if (clipBottom > frame->objClipY) clipBottom = frame->objClipY;
+        if (clipTop < frame->objClipTop) clipTop = frame->objClipTop;
+    }
     if (clipLeft >= clipRight || clipTop >= clipBottom) return true;
     if (!stencilOnly &&
         !layer_has_region(regions, regionCount, PPU_GPU3DS_OBJ,

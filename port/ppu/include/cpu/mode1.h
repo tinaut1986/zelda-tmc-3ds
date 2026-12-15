@@ -114,10 +114,13 @@ extern const uint32_t* virtuappu_mode1_bg1_picture;
 extern uint8_t virtuappu_mode1_obj_y_negative[MODE1_GBA_OAM_COUNT];
 extern uint8_t virtuappu_mode1_obj_clip_mark[MODE1_GBA_OAM_COUNT];
 extern int virtuappu_mode1_obj_clip_y;
+/* A marked entry's pixels above this line are dropped too (Link on stairs: port_draw.c). */
+extern int virtuappu_mode1_obj_clip_top;
 extern int virtuappu_mode1_obj_clip_enable;
 extern uint8_t virtuappu_mode1_obj_y_negative_staged[MODE1_GBA_OAM_COUNT];
 extern uint8_t virtuappu_mode1_obj_clip_mark_staged[MODE1_GBA_OAM_COUNT];
 extern int virtuappu_mode1_obj_clip_y_staged;
+extern int virtuappu_mode1_obj_clip_top_staged;
 extern int virtuappu_mode1_obj_clip_enable_staged;
 /* Each OAM entry's stereo 3D depth, quarter pixels (what Link holds up or has thrown). */
 extern uint8_t virtuappu_mode1_obj_depth[MODE1_GBA_OAM_COUNT];
@@ -247,7 +250,6 @@ int virtuappu_mode1_frame_pitch(void);
 uint16_t virtuappu_mode1_io_read16(uint16_t offset);
 uint32_t virtuappu_mode1_io_read32(uint16_t offset);
 uint32_t virtuappu_mode1_rgb555_to_abgr8888(uint16_t color);
-void virtuappu_mode1_set_color_correction(bool enabled);
 void virtuappu_mode1_render_text_bg_line(int bg_index, int line, uint32_t* line_buffer, uint8_t* priority_buffer);
 void virtuappu_mode1_render_obj_line(int line, bool obj_1d, uint32_t* line_buffer, uint8_t* priority_buffer);
 void virtuappu_mode1_composite_line(int line, uint32_t bg_layers[MODE1_GBA_BG_COUNT][MODE1_GBA_WIDTH],

@@ -51,9 +51,41 @@ The game is the open-source decompilation of the original, running on a native e
 
 ## Screenshots
 
-_Original and extended views, side by side: coming soon._
+Taken on an Old 2DS (the game's text in Spanish: the save's language).
 
-<!-- Put the images or GIFs in docs/images/ and link them here. -->
+<p align="center">
+  <b>Title screen: ORIGINAL, WIDE, and WIDE + AI</b><br>
+  <img src="docs/images/view_title_original.png" alt="Title screen, ORIGINAL" width="270">
+  &nbsp;
+  <img src="docs/images/view_title_wide.png" alt="Title screen, WIDE" width="270">
+  &nbsp;
+  <img src="docs/images/view_title_wide_ai.png" alt="Title screen, WIDE + AI" width="270">
+</p>
+
+<p align="center">
+  <b>Gameplay: ORIGINAL, and WIDE (WIDE + AI looks the same here)</b><br>
+  <img src="docs/images/view_gameplay_original.png" alt="Gameplay, ORIGINAL" width="380">
+  &nbsp;
+  <img src="docs/images/view_gameplay_wide.png" alt="Gameplay, WIDE" width="380">
+</p>
+
+<p align="center">
+  <b>Minish paths: ORIGINAL, WIDE, and WIDE + AI</b><br>
+  <img src="docs/images/view_minish_path_original.png" alt="Minish path, ORIGINAL" width="270">
+  &nbsp;
+  <img src="docs/images/view_minish_path_wide.png" alt="Minish path, WIDE" width="270">
+  &nbsp;
+  <img src="docs/images/view_minish_path_wide_ai.png" alt="Minish path, WIDE + AI" width="270">
+</p>
+
+<p align="center">
+  <b>Bottom screen: live map, items, save states</b><br>
+  <img src="docs/images/bottom_map.png" alt="Bottom screen, map" width="270">
+  &nbsp;
+  <img src="docs/images/bottom_items.png" alt="Bottom screen, items" width="270">
+  &nbsp;
+  <img src="docs/images/bottom_states.png" alt="Bottom screen, save states" width="270">
+</p>
 
 ## Widescreen and generative AI
 
