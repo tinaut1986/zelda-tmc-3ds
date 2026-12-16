@@ -64,15 +64,17 @@ int main(void) {
         }
     }
 
-    /* Quarter-width cells of the compact OPTIONS page hold 11 characters of
-     * the 5x7 font (6 px each in ~68 px); a longer word would run into the
-     * next cell. */
+    /* Quarter-width cells of the compact OPTIONS page hold 12 characters of
+     * the 5x7 font (6 px each in ~76 px); a longer word would run into the
+     * next cell. Footer-only hints ("CLOSE WITH X OR A TAP OUTSIDE") are not cells. */
     static const char* const kCellWords[] = {
         "VIEW", "STYLE", "FRAMES", "TOP HUD", "TURBO", "VOLUME", "AUTOSAVE", "HOLD TEXT", "MAP FOLLOW",
         "CREST PINS", "FLOOR BACK", "COLOURS", "THEME", "SHOW FPS", "SHOW", "HIDE", "ON", "OFF", "RESTART",
         "ORIGINAL", "STABLE", "SLATE", "PARCHMENT", "NIGHT GOLD", "FOREST", "PATTERN", "NONE", "BACK",
         "PREV", "NEXT", "SAVE OVER", "DELETE", "LOAD", "SURE?", "AUTO", "BILINEAR", "PIXEL P.", "GBA GRID",
-        "INTERFACE", "NEIGHBOURS", "DEPTH", "LAYERS",
+        "INTERFACE", "NEIGHBOURS", "DEPTH", "LAYERS", "TURBO MODE", "HOLD", "TOGGLE",
+        "MODE", "BRIGHTNESS", "CONTRAST", "SATURATION",
+        "GAMMA", "GBA", "CUSTOM", "VIVID", "SHADOWS", "MIDTONES",
     };
     for (size_t i = 0; i < sizeof(kCellWords) / sizeof(kCellWords[0]); i++) {
         for (int lang = PORT_TEXT_FR; lang < PORT_TEXT_COUNT; lang++) {
@@ -81,8 +83,25 @@ int main(void) {
             for (const char* p = t; *p; n++) {
                 (void)Port_Text_Utf8Next(&p);
             }
-            if (n > 11) {
+            if (n > 12) {
                 fprintf(stderr, "too wide for a cell (%d): %s -> %s\n", n, kCellWords[i], t);
+                return 1;
+            }
+        }
+    }
+
+    /* The double-width cells (GAME's TURBO BUTTON spans two columns) hold
+     * twice the room; they still must not run into the next cell. */
+    static const char* const kWideCellWords[] = { "TURBO BUTTON" };
+    for (size_t i = 0; i < sizeof(kWideCellWords) / sizeof(kWideCellWords[0]); i++) {
+        for (int lang = PORT_TEXT_FR; lang < PORT_TEXT_COUNT; lang++) {
+            const char* t = Port_Text_TrFor((PortTextLanguage)lang, kWideCellWords[i]);
+            int n = 0;
+            for (const char* p = t; *p; n++) {
+                (void)Port_Text_Utf8Next(&p);
+            }
+            if (n > 24) {
+                fprintf(stderr, "too wide for a wide cell (%d): %s -> %s\n", n, kWideCellWords[i], t);
                 return 1;
             }
         }

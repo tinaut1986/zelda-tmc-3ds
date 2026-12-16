@@ -173,7 +173,10 @@ void Port_SecondScreen_3DS_OnTap(int x, int y, int longPress) {
     RequestTouchRefresh();
 }
 
+extern void Port_SecondScreen_ServiceColourSave(void); /* port_second_screen.c */
+
 void Port_SecondScreen_3DS_ServicePendingTap(void) {
+    Port_SecondScreen_ServiceColourSave();
     if (sPendingTap.ticksLeft == 0) return;
     --sPendingTap.ticksLeft;
     SecondScreenSnapshot currentSnapshot;
@@ -191,6 +194,12 @@ void Port_SecondScreen_3DS_ServicePendingTap(void) {
 
 void Port_SecondScreen_3DS_OnTouchMove(int x, int y) {
     if (Port_SecondScreen_OnTouchMove(x, y)) RequestTouchRefresh();
+}
+
+int Port_SecondScreen_3DS_OnTouchHold(int x, int y, uint32_t nowMs) {
+    if (!Port_SecondScreen_OnTouchHold(x, y, nowMs)) return 0;
+    RequestTouchRefresh();
+    return 1;
 }
 
 void Port_SecondScreen_3DS_OnTouchRelease(void) {

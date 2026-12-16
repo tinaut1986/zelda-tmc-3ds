@@ -1,4 +1,5 @@
 #include "port_runtime_config.h"
+#include "port_turbo_button.h"
 #include "platform_3ds.h"
 #include "config_values_3ds.h"
 #include "stereo_3ds.h"
@@ -33,6 +34,16 @@ static _Atomic int sTopHud;
 extern int Port_SecondScreen_TopHudCovered(void);
 static _Atomic bool sHoldText;
 static _Atomic bool sColorCorrection;
+/* The colour grade written as colour_* keys. mode is PortColourMode (0 OFF,
+ * 1 GBA, 2 CUSTOM); the params keep PortColourGrade's ranges. The legacy
+ * sColorCorrection mirrors "mode != OFF". */
+static _Atomic int sColourMode;
+static _Atomic int sColourBrightness;
+static _Atomic int sColourContrast;
+static _Atomic int sColourSaturation;
+static _Atomic int sColourGamma;
+static _Atomic int sColourShadows;
+static _Atomic int sColourMidtones;
 static _Atomic int sGbaGrid; /* 0 OFF .. 3 HIGH */
 static _Atomic int sGbaFrame; /* 0 NO, 1 GBA, 2 BLUR */
 static _Atomic int sNeighbourRooms = 1; /* the rooms beside a small one in Full View: 0 NO, 1 YES */
@@ -57,6 +68,10 @@ static bool sVsync = true;
 static _Atomic float sVolume = 1.0f;
 static _Atomic int sBackdrop;
 static _Atomic unsigned sTurboMultiplier = 5;
+/* OPTIONS -> GAME -> TURBO BUTTON: 0 OFF, 1 X, 2 Y (port_turbo_button.h). The
+ * platform reads it every input poll; the button it owns is not a soft slot. */
+static _Atomic int sTurboButton;
+static _Atomic int sTurboMode; /* OPTIONS -> GAME -> TURBO MODE: 0 HOLD, 1 TOGGLE */
 static bool sConfigLoaded;
 static char sConfigPath[256] = "tmc3ds.ini";
 /* Lets a console session A/B the PICA200 renderer against the software
@@ -198,6 +213,13 @@ static size_t FormatConfig(char* out, size_t cap) {
     APPEND("hide_top_hud=%d\n", (int)sTopHud);
     APPEND("hold_to_advance_text=%u\n", sHoldText ? 1u : 0u);
     APPEND("color_correction=%u\n", sColorCorrection ? 1u : 0u);
+    APPEND("colour_mode=%u\n", (unsigned)sColourMode);
+    APPEND("colour_brightness=%d\n", (int)sColourBrightness);
+    APPEND("colour_contrast=%d\n", (int)sColourContrast);
+    APPEND("colour_saturation=%d\n", (int)sColourSaturation);
+    APPEND("colour_gamma=%d\n", (int)sColourGamma);
+    APPEND("colour_shadows=%d\n", (int)sColourShadows);
+    APPEND("colour_midtones=%d\n", (int)sColourMidtones);
     APPEND("gba_grid=%d\n", (int)sGbaGrid);
     APPEND("gba_frame=%d\n", (int)sGbaFrame);
     APPEND("neighbour_rooms=%d\n", (int)sNeighbourRooms);
@@ -211,6 +233,8 @@ static size_t FormatConfig(char* out, size_t cap) {
     APPEND("master_volume=%.2f\n", (double)sVolume);
     APPEND("panel_backdrop=%d\n", sBackdrop);
     APPEND("turbo_multiplier=%u\n", sTurboMultiplier);
+    APPEND("turbo_button=%d\n", (int)sTurboButton);
+    APPEND("turbo_mode=%d\n", (int)sTurboMode);
 
     /* Round-trip the performance/research switches. SaveConfig parses these
      * but used to omit them, so any Settings change -- or any exit that saves
@@ -378,6 +402,7 @@ void Port_Config_Load(const char* path) {
 
     bool hasScreenAspect = false;
     bool hasTabsBottom = false;
+    bool sawColourMode = false;
     bool migratePerformanceProfile = false;
     FILE* file = fopen(sConfigPath, "rb");
     if (file) {
@@ -432,6 +457,29 @@ void Port_Config_Load(const char* path) {
             }
             else if (strcmp(key, "hold_to_advance_text") == 0) sHoldText = ParseBool(value);
             else if (strcmp(key, "color_correction") == 0) sColorCorrection = ParseBool(value);
+            else if (strcmp(key, "colour_mode") == 0) {
+                const int mode = atoi(value);
+                sColourMode = mode >= 0 && mode < PORT_COLOUR_MODE_COUNT ? mode : PORT_COLOUR_OFF;
+                sawColourMode = true;
+            } else if (strcmp(key, "colour_brightness") == 0) {
+                const int v = atoi(value);
+                sColourBrightness = v < -50 ? -50 : v > 50 ? 50 : v;
+            } else if (strcmp(key, "colour_contrast") == 0) {
+                const int v = atoi(value);
+                sColourContrast = v < -50 ? -50 : v > 50 ? 50 : v;
+            } else if (strcmp(key, "colour_saturation") == 0) {
+                const int v = atoi(value);
+                sColourSaturation = v < -50 ? -50 : v > 50 ? 50 : v;
+            } else if (strcmp(key, "colour_gamma") == 0) {
+                const int v = atoi(value);
+                sColourGamma = v < -20 ? -20 : v > 20 ? 20 : v;
+            } else if (strcmp(key, "colour_shadows") == 0) {
+                const int v = atoi(value);
+                sColourShadows = v < -50 ? -50 : v > 50 ? 50 : v;
+            } else if (strcmp(key, "colour_midtones") == 0) {
+                const int v = atoi(value);
+                sColourMidtones = v < -50 ? -50 : v > 50 ? 50 : v;
+            }
             else if (strcmp(key, "gba_grid") == 0) {
                 const int level = atoi(value);
                 sGbaGrid = level >= 0 && level <= 3 ? level : 0;
@@ -458,6 +506,8 @@ void Port_Config_Load(const char* path) {
             else if (strcmp(key, "master_volume") == 0) sVolume = strtof(value, NULL);
             else if (strcmp(key, "panel_backdrop") == 0) sBackdrop = (int)strtol(value, NULL, 10);
             else if (strcmp(key, "turbo_multiplier") == 0) sTurboMultiplier = (unsigned)strtoul(value, NULL, 10);
+            else if (strcmp(key, "turbo_button") == 0) sTurboButton = Port_TurboButton_Clamp((int)strtol(value, NULL, 10));
+            else if (strcmp(key, "turbo_mode") == 0) sTurboMode = Port_TurboMode_Clamp((int)strtol(value, NULL, 10));
 #if TMC3DS_DEBUG_TOOLS
             else if (strcmp(key, "debug_log") == 0) sDebugLogOn = ParseBool(value);
             else if (strcmp(key, "debug_log_direct") == 0) sDebugLogDirect = ParseBool(value);
@@ -482,11 +532,31 @@ void Port_Config_Load(const char* path) {
      * Keep it where a FOREST player had it. */
     if (!hasTabsBottom && sUiTheme == 3) sUiTabsBottom = true;
 
+    /* Files older than the colour grade only carry color_correction: a true
+     * bool means the GBA grade, false the raw expansion. Derived here, after
+     * the whole file is read, so the mode always wins when it is present. */
+    if (!sawColourMode) sColourMode = sColorCorrection ? PORT_COLOUR_GBA : PORT_COLOUR_OFF;
+    sColorCorrection = sColourMode != PORT_COLOUR_OFF;
+    {
+        PortColourGrade grade;
+        grade.mode = (uint8_t)sColourMode;
+        grade.brightness = (int8_t)sColourBrightness;
+        grade.contrast = (int8_t)sColourContrast;
+        grade.saturation = (int8_t)sColourSaturation;
+        grade.gamma = (int8_t)sColourGamma;
+        grade.shadows = (int8_t)sColourShadows;
+        grade.midtones = (int8_t)sColourMidtones;
+        /* Clamps and installs; every renderer reads the module from now on. */
+        Port_ColourGrade_Set(&grade);
+    }
+
     if (sVolume < 0.0f) sVolume = 0.0f;
     if (sVolume > 1.0f) sVolume = 1.0f;
     if (sBackdrop < 0 || sBackdrop > 6) sBackdrop = 0;
     if (sTurboMultiplier < 2 || sTurboMultiplier > 5) sTurboMultiplier = 5;
     Platform3DS_SetTurboMultiplier(sTurboMultiplier);
+    sTurboButton = Port_TurboButton_Clamp(sTurboButton);
+    sTurboMode = Port_TurboMode_Clamp(sTurboMode);
     sConfigLoaded = true;
     if (migratePerformanceProfile) SaveConfig();
 }
@@ -797,7 +867,40 @@ void Port_Config_SetPracticeSlowmo(float v) { (void)v; }
 bool Port_Config_GetVSync(void) { return sVsync; }
 void Port_Config_SetVSync(bool on) { sVsync = on; }
 bool Port_Config_GetColorCorrection(void) { return sColorCorrection; }
-void Port_Config_SetColorCorrection(bool on) { sColorCorrection = on; SaveConfig(); }
+void Port_Config_SetColorCorrection(bool on) {
+    /* The legacy bool is a view of the grade mode: ON means GBA, OFF clears
+     * it. Keep the custom params the player set. */
+    PortColourGrade grade;
+    Port_Config_GetColourGrade(&grade);
+    grade.mode = on ? (uint8_t)PORT_COLOUR_GBA : (uint8_t)PORT_COLOUR_OFF;
+    Port_Config_SetColourGrade(&grade);
+}
+void Port_Config_GetColourGrade(PortColourGrade* out) {
+    if (!out) return;
+    out->mode = (uint8_t)sColourMode;
+    out->brightness = (int8_t)sColourBrightness;
+    out->contrast = (int8_t)sColourContrast;
+    out->saturation = (int8_t)sColourSaturation;
+    out->gamma = (int8_t)sColourGamma;
+    out->shadows = (int8_t)sColourShadows;
+    out->midtones = (int8_t)sColourMidtones;
+}
+void Port_Config_SetColourGrade(const PortColourGrade* g) {
+    if (!g) return;
+    /* The module clamps; keep this backend's statics equal to what it
+     * installed so the ini and the renderers never disagree. */
+    Port_ColourGrade_Set(g);
+    const PortColourGrade* cur = Port_ColourGrade_Current();
+    sColourMode = cur->mode;
+    sColourBrightness = cur->brightness;
+    sColourContrast = cur->contrast;
+    sColourSaturation = cur->saturation;
+    sColourGamma = cur->gamma;
+    sColourShadows = cur->shadows;
+    sColourMidtones = cur->midtones;
+    sColorCorrection = sColourMode != PORT_COLOUR_OFF;
+    SaveConfig();
+}
 float Port_Config_GetLcdPersistenceRho(void) { return 0.0f; }
 void Port_Config_SetLcdPersistenceRho(float v) { (void)v; }
 bool Port_Config_GetHoldToAdvanceText(void) { return sHoldText; }
@@ -826,6 +929,9 @@ bool Port_Config_InputEdgePressed(PortInput input) {
     return input < 10 && (keys & masks[input]) != 0;
 }
 bool Port_Config_SoftSlotPressed(int slot) {
+    /* The turbo button is not an item button: holding it fast-forwards and it
+     * assigns nothing in the pause menu (port_turbo_button.h). */
+    if (Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), slot)) return false;
     const u32 held = (u32)Platform3DS_KeysHeld();
     static const u32 masks[4] = { 1u << 10, 1u << 11, 1u << 14, 1u << 15 };
     return slot >= 0 && slot < 4 && (held & masks[slot]) != 0;
@@ -862,6 +968,20 @@ void Port_Config_SetTurboMultiplier(unsigned multiplier) {
     Platform3DS_SetTurboMultiplier(multiplier);
     SaveConfig();
 }
+
+int Port_Config_GetTurboButton(void) { return Port_TurboButton_Clamp(sTurboButton); }
+void Port_Config_SetTurboButton(int button) {
+    sTurboButton = Port_TurboButton_Clamp(button);
+    SaveConfig();
+}
+void Port_Config_CycleTurboButton(void) { Port_Config_SetTurboButton(Port_TurboButton_Cycle(sTurboButton)); }
+
+int Port_Config_GetTurboMode(void) { return Port_TurboMode_Clamp(sTurboMode); }
+void Port_Config_SetTurboMode(int mode) {
+    sTurboMode = Port_TurboMode_Clamp(mode);
+    SaveConfig();
+}
+void Port_Config_CycleTurboMode(void) { Port_Config_SetTurboMode(Port_TurboMode_Cycle(sTurboMode)); }
 
 int Port_Config_Get3DSAspectRatio(void) { return (int)sAspectRatio; }
 const char* Port_Config_Get3DSAspectRatioName(void) {

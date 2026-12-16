@@ -1,6 +1,7 @@
 #pragma once
 
 #include "port_types.h"
+#include "port_color_grade.h"
 #if !defined(TMC_N64) && !defined(TMC_3DS)
 #include <SDL3/SDL.h>
 #endif
@@ -358,6 +359,11 @@ void Port_Config_SetGpuRasterGles(bool on);
 /* GBA-LCD display transforms (F8 Display menu). */
 bool Port_Config_GetColorCorrection(void);
 void Port_Config_SetColorCorrection(bool on);
+/* The installed colour grade: PortColourMode in .mode, brightness/contrast/
+ * saturation/shadows/midtones in -50..50 and gamma in -20..20 (one twentieth per
+ * step). SetColourGrade persists all seven keys and pushes the module live. */
+void Port_Config_GetColourGrade(PortColourGrade* out);
+void Port_Config_SetColourGrade(const PortColourGrade* g);
 bool Port_Config_GetLcdPersistence(void);
 void Port_Config_SetLcdPersistence(bool on);
 float Port_Config_GetLcdPersistenceRho(void);
@@ -399,6 +405,21 @@ void Port_Config_CloseGamepads(void);
 bool Port_Config_InputEdgePressed(PortInput input);
 /* Soft-slot input poll, indexed 0..3 (X, Y, L2, R2). */
 bool Port_Config_SoftSlotPressed(int slot);
+
+/* OPTIONS -> GAME -> TURBO BUTTON (port_turbo_button.h): 0 OFF, 1 X, 2 Y.
+ * Holding the chosen button fast-forwards at Port_Config_GetTurboMultiplier();
+ * that soft slot no longer fires or accepts an item. Persisted in tmc3ds.ini
+ * (3DS) and config.json (desktop); OFF by default. */
+int Port_Config_GetTurboButton(void);
+void Port_Config_SetTurboButton(int button);
+void Port_Config_CycleTurboButton(void);
+
+/* OPTIONS -> GAME -> TURBO MODE (port_turbo_button.h): turbo_mode, 0 HOLD
+ * (runs while the button is down) or 1 TOGGLE (latches on each press);
+ * default HOLD. The New 3DS C-stick stays hold-based. */
+int Port_Config_GetTurboMode(void);
+void Port_Config_SetTurboMode(int mode);
+void Port_Config_CycleTurboMode(void);
 
 /* Raw left-analog-stick reading from the first attached gamepad, in
  * the range [-1, 1] per axis (positive Y = downward on screen, matching
