@@ -1746,9 +1746,10 @@ static void Compact_EquipCell(const SSurf* s, const SecondScreenSnapshot* snap, 
     CText(s, x + 4, y + 4, CC_DIM, kCcButtonNames[button]);
     const bool turbo = button >= 2 && Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), button - 2);
     if (turbo) {
-        /* Not an item button any more: the fast-forward mark stands where
-         * the item's icon would be (the toast says why a tap does nothing). */
-        CText(s, x + w - 16, y + (h - kUiGlyphH) / 2, CC_WARN, ">>");
+        /* Not an item button any more: the turbo's icon stands where the
+         * item's would be, as on the top screen's X/Y button (the toast says
+         * why a tap does nothing). */
+        Port_SecondScreenRender_DrawTurboIcon(s->px, s->w, s->h, s->stride, x + w - 4 - 16, y + (h - 16) / 2, 1);
     } else {
         uint8_t itemId = Compact_ButtonItem(snap, button);
         if (itemId >= ITEMID_BOTTLE1 && itemId < ITEMID_BOTTLE1 + 4) {

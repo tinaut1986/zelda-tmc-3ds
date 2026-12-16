@@ -23,6 +23,7 @@
 #include "port_hud_xy.h"
 #include "port_softslots.h"
 #include "port_turbo_button.h"
+#include "port_turbo_icon.h"
 
 extern int Port_Config_GetTurboButton(void);
 #endif
@@ -297,8 +298,34 @@ static void DrawHudXYButton(unsigned slot, s16 x, s16 y) {
     gOamCmd._4 = button->unk_0;
     gOamCmd._6 = button->unk_2;
     gOamCmd._8 = PORT_HUD_XY_BUBBLE_TILE(slot);
+    if (turbo) {
+        /* The turbo's icon where an item's would be: one 16x16 object, 2 px
+         * left of and 6 px above the bubble as the item icons sit, drawn
+         * before it (an earlier OAM entry is on top). The bubble is drawn
+         * once to learn where it lands, then again after the icon. */
+        static uint8_t sTurboTiles[128];
+        static bool sTurboTilesBuilt;
+        if (!sTurboTilesBuilt) {
+            Port_TurboIcon_Tiles(sTurboTiles);
+            sTurboTilesBuilt = true;
+        }
+        DrawDirect(button->spriteIndex, 0);
+        if (gOAMControls.updated > first && gOAMControls.updated < 0x80) {
+            struct OamData icon = gOAMControls.oam[first];
+            icon.x = (u16)((icon.x - 2) & 0x1FF);
+            icon.y = (u8)(icon.y - 6);
+            icon.tileNum = PORT_HUD_XY_ICON_TILE(slot);
+            icon.paletteNum = PORT_TURBO_ICON_PALETTE;
+            gOAMControls.updated = (u8)first;
+            gOAMControls.oam[gOAMControls.updated++] = icon;
+            Port_HudXY_AddIcon(slot, first, gOAMControls.updated, sTurboTiles, 4, -1);
+            first = gOAMControls.updated;
+        } else {
+            gOAMControls.updated = (u8)first;
+        }
+    }
     DrawDirect(button->spriteIndex, 0);
-    Port_HudXY_AddBubble(slot, first, gOAMControls.updated, turbo);
+    Port_HudXY_AddBubble(slot, first, gOAMControls.updated);
 }
 
 static void DrawHudXY(void) {

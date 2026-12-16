@@ -1,3 +1,4 @@
+#include "port_turbo_icon.h"
 #include "port_second_screen_color.h"
 #include "port_second_screen_render.h"
 
@@ -110,6 +111,21 @@ static void DrawPiece(uint32_t* pixels, int32_t bufWidth, int32_t bufHeight, int
             }
         }
     }
+}
+
+/* The turbo button's icon (port_turbo_icon.h) at (x, y), 16x16 * scale, in the
+ * game's palette like an item icon. */
+void Port_SecondScreenRender_DrawTurboIcon(uint32_t* pixels, int32_t bufWidth, int32_t bufHeight, int32_t stride,
+                                           int32_t x, int32_t y, int32_t scale) {
+    static uint8_t sTiles[128];
+    static int sBuilt;
+    if (!sBuilt) {
+        Port_TurboIcon_Tiles(sTiles);
+        sBuilt = 1;
+    }
+    const uint16_t* pal16 = Port_SecondScreenTheme_ObjPalette(PORT_TURBO_ICON_PALETTE);
+    if (pal16 == NULL) return;
+    DrawPiece(pixels, bufWidth, bufHeight, stride, x, y, scale < 1 ? 1 : scale, sTiles, pal16, 16, 16, 0, 0);
 }
 
 void Port_SecondScreenRender_DrawItemIcon(uint32_t* pixels, int32_t bufWidth, int32_t bufHeight, int32_t stride,

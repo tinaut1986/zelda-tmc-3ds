@@ -78,7 +78,9 @@ Audio requires a working 3DS DSP firmware setup. On Luma3DS, use Rosalina's
   default) picks how it triggers: HOLD runs while the button is down, TOGGLE latches on each
   press until pressed again; the C-stick stays hold-based in both. The button is not an item
   button while assigned: its old item stays stored and comes back when the turbo moves to the
-  other button or OFF.
+  other button or OFF. Meanwhile the button shows the turbo's own icon (a fast-forward mark,
+  `port/port_turbo_icon.h`) where an item's would be, on the top screen's HUD and on the bottom
+  screen's equip cell alike.
 - Old 3DS: experimental CPU-renderer and audio optimizations plus adaptive
   presentation skipping target 60 Hz engine timing when visual rendering falls
   behind. Input, touch, audio and lifecycle processing continue on skipped
