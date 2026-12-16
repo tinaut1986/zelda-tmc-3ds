@@ -19,7 +19,10 @@ change (what goes where: the table in `CLAUDE.md`).
 Only what no other place records. Bugs: the open GitHub issues. Tasks: the unticked
 boxes below. History: `git log` and the decisions log.
 
-**Release line:** `release/v0.4.11` (renamed from `release/v0.4.10` right after the `v0.4.10` tag; the old remote branch deleted). Published:
+**Release line:** `release/v0.4.12` (renamed from `release/v0.4.11` right after the `v0.4.11` tag; the old remote branch deleted). Published:
+**`v0.4.11`** (2026-12-16, **stable**, straight to stable at the owner's request: `release/v0.4.11` merged `--no-ff` into `main`
+and tagged there; eduhbarb's colour grade (#56, with a reworked COLOURS page) and turbo button (#57, with its own icon);
+`docs/release-notes/v0.4.11.md`),
 **`v0.4.10`** (2026-12-15, **stable**, straight to stable at the owner's request: `release/v0.4.10` merged `--no-ff` into `main`
 and tagged there; Link shown on stairs, the GBA's sprite priority promotion in both renderers, and his cap clipped at the room's top edge (#54);
 `docs/release-notes/v0.4.10.md`),
