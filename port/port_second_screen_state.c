@@ -62,6 +62,7 @@ static uint64_t sVisitedByArea[256];
 /* The place names, read from the game's own text once per language (game thread: the text engine is not
  * ours to call from the bottom screen's thread). Retried while the first one comes back empty. */
 extern u32 Port_GameText_ToUtf8(u32 textIndex, char* out, u32 cap);
+extern int Port_GameText_IsRussian(void);
 static char sRegionNames[SECOND_SCREEN_REGION_COUNT][SECOND_SCREEN_REGION_NAME_LEN];
 static int sRegionNamesLang = -1;
 
@@ -115,6 +116,14 @@ void Port_SecondScreenState_Publish(void) {
     next.inGame = gMain.task == TASK_GAME;
     next.language = RegionSaveSlotToLanguage(gSaveHeader->language);
     next.saveLanguage = gSaveHeader->language;
+    static uint8_t sRussianChecked;
+    if (!sRussianChecked) {
+        const int russian = Port_GameText_IsRussian();
+        if (russian >= 0) {
+            sRussianChecked = 1;
+            Port_Text_SetRussianRom(russian);
+        }
+    }
     Port_Text_SetLanguage(next.language);
     if (next.inGame) {
         /* Auxiliary cutscene 1 selects the opening Picori legend (dispatch 0).

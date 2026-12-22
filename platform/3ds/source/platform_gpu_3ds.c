@@ -1381,7 +1381,7 @@ static int RaToastText(uint32_t* px, int x, int y, int maxX, uint32_t color, con
         for (int gy = 0; g && gy < kUiGlyphH; ++gy)
             for (int gx = 0; gx < kUiGlyphW; ++gx)
                 if (g[gy] & (0x10u >> gx)) px[(y + gy) * RA_TOAST_TEX_W + x + gx] = color;
-        const uint8_t* mark = c >= 0xC0 ? UiFont_Mark(c) : NULL;
+        const uint8_t* mark = c >= 0x80 ? UiFont_Mark(c) : NULL;
         for (int gy = 0; mark && gy < 2; ++gy)
             for (int gx = 0; gx < kUiGlyphW; ++gx)
                 if (mark[gy] & (0x10u >> gx)) px[(y - kUiMarkRise + gy) * RA_TOAST_TEX_W + x + gx] = color;
