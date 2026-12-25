@@ -59,10 +59,15 @@ ul { list-style:none; margin:0; padding:0; }
 .go { display:block; width:100%; min-height:44px; margin:10px 0 4px; padding:8px 12px; border:1px solid var(--gold); border-radius:8px; text-align:center; font-weight:600; }
 .go:hover { background:var(--raise); }
 .back { min-height:40px; padding:0 8px 0 0; color:var(--gold); }
-.floors { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
-.floors button { min-height:44px; min-width:52px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; text-align:center; line-height:1.2; }
-.floors button[aria-pressed=true] { border-color:var(--gold); background:#2c4034; }
-.floors small { display:block; color:var(--dim); font-size:12px; }
+#floors { position:absolute; left:12px; top:50%; transform:translateY(-50%); max-height:calc(100% - 116px); overflow-y:auto; scrollbar-width:none; display:grid; gap:4px; }
+#floors button { min-height:44px; min-width:52px; padding:3px 8px; border:1px solid var(--line); border-radius:8px; background:#14201be6; text-align:center; line-height:1.15; }
+#floors button[aria-pressed=true] { border-color:var(--gold); background:#2c4034f2; }
+#floors small { display:block; color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; }
+#floors .done small { color:var(--good); }
+#tally { position:absolute; left:12px; top:12px; right:64px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; font-variant-numeric:tabular-nums; }
+#tally > * { pointer-events:auto; flex:none; display:flex; align-items:center; gap:4px; min-height:40px; padding:4px 10px 4px 6px; border-radius:20px; background:#14201be6; border:1px solid var(--line); }
+#tally button { padding:4px 14px; border-color:var(--gold); }
+#tally .done { color:var(--good); }
 .facts { margin:4px 0 8px; }
 .facts div { display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px solid var(--line); }
 .facts div > :last-child { color:var(--dim); text-align:right; font-variant-numeric:tabular-nums; }
@@ -91,12 +96,21 @@ label.all { display:flex; gap:8px; align-items:center; min-height:40px; }
   #chips { flex-wrap:nowrap; overflow-x:auto; pointer-events:auto; scrollbar-width:none; }
   #chips button { flex:none; }
 }
+@media (max-width:900px), (max-height:500px) { /* phones: the counts small, the floors under them */
+  #tally { gap:4px; font-size:14px; }
+  #tally > * { min-height:28px; padding:1px 8px 1px 3px; gap:1px; }
+  #tally button { min-height:32px; padding:1px 10px; }
+  #floors { top:auto; bottom:58px; transform:none; max-height:calc(100% - 160px); }
+  #floors button { min-height:40px; padding:1px 8px; }
+}
+@media (max-height:500px) { #floors { max-height:calc(100% - 130px); } }
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="map"></canvas>
   <div id="chips"></div>
+  <div id="tally" hidden></div><div id="floors" hidden></div>
   <div id="zoom"><button id="in">+</button><button id="out">−</button><button id="link"></button></div>
   <button id="where"></button>
 </div>
@@ -113,7 +127,7 @@ const TEXT = {
   en: { connecting:"Connecting…", live:"Connected to the console", lost:"Connection lost, trying again…", title:"Load a game on the console to see what there is to find.",
         map:"Map", dungeons:"Dungeons", caves:"Indoors", items:"Inventory",
         see:"See it from inside", back:"Back", onMap:"See on the map", done:"Completed", undone:"Not completed", boss:"Boss", mini:"Mini-bosses and fights", beaten:"Beaten", alive:"Not beaten yet",
-        visited:"Rooms visited", taken:"Things found", floor:"Floor", state:"State", empty:"There is nothing to find here.", allOf:"Everything", also:"Show the ones with nothing to find too",
+        visited:"Rooms visited", taken:"Things found", floor:"Floor", state:"State", empty:"There is nothing to find here.", whole:"Whole dungeon", also:"Show the ones with nothing to find too",
         floors:{ out:"Outside", more:"Top", all:"Plan" }, cavesNote:"Caves, houses and Minish holes, by area. Open one to see it from inside.",
         fights:{ madderpillar:"Madderpillar", chuchu:"Big Green ChuChu", spinychu:"Spiny ChuChus", helmasaur:"Helmasaurs", gleerok:"Gleerok", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Mazaal", scissors:"Scissors Beetles",
                  bluechu:"Big Blue ChuChu", madderpillars:"Twin Madderpillars", octorok:"Big Octorok", reddarknut:"Red Darknut", gyorg:"Gyorg Pair", soldiers:"Ball and chain soldiers", vaati:"Vaati", gibdo:"Gibdos" },
@@ -128,7 +142,7 @@ const TEXT = {
   es: { connecting:"Conectando…", live:"Conectado a la consola", lost:"Conexión perdida, reintentando…", title:"Carga una partida en la consola para ver lo que hay por encontrar.",
         map:"Mapa", dungeons:"Mazmorras", caves:"Interiores", items:"Inventario",
         see:"Ver por dentro", back:"Volver", onMap:"Ver en el mapa", done:"Completada", undone:"Sin completar", boss:"Jefe", mini:"Minijefes y combates", beaten:"Vencido", alive:"Sin vencer",
-        visited:"Salas visitadas", taken:"Cosas conseguidas", floor:"Planta", state:"Estado", empty:"Aquí no hay nada que encontrar.", allOf:"Todo", also:"Mostrar también los que no tienen nada",
+        visited:"Salas visitadas", taken:"Cosas conseguidas", floor:"Planta", state:"Estado", empty:"Aquí no hay nada que encontrar.", whole:"Toda la mazmorra", also:"Mostrar también los que no tienen nada",
         floors:{ out:"Exterior", more:"Cima", all:"Plano" }, cavesNote:"Cuevas, casas y agujeros minish, por zonas. Abre uno para verlo por dentro.",
         fights:{ madderpillar:"Ciempiés", chuchu:"Chuchu verde gigante", spinychu:"Chuchus con pinchos", helmasaur:"Helmasaurios", gleerok:"Gleerok", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Mazaal", scissors:"Escarabajos tijera",
                  bluechu:"Chuchu azul gigante", madderpillars:"Dos ciempiés", octorok:"Octorok gigante", reddarknut:"Darknut rojo", gyorg:"Pareja de Gyorg", soldiers:"Soldados con bola y cadena", vaati:"Vaati", gibdo:"Gibdos" },
@@ -374,7 +388,7 @@ const complete = one => one.places.every(p => p.got);
 const tally = list => list.filter(p => p.got).length + "/" + list.length;
 const dungeonName = d => placeNames[data.names[d.floors[0].rooms[0].area]] || t.dungeons;
 const DUNGEON_ICON = [64, 65, 23, 66, 67, 6, 83]; // what each is entered for; the crypt, a small key
-const floorName = f => t.floors[f.name] || f.name;
+const floorName = f => t.floors[f.name] || f.name, floorTitle = f => t.floors[f.name] || t.floor + " " + f.name;
 function caveTitles() { // the same name twice in a region gets a number, first those with something to find
   const seen = {};
   for (const c of [...caves].sort((a, b) => !a.places.length - !b.places.length)) { c.region = regionAt(c.wx, c.wy); const key = c.region + "|" + c.kind; seen[key] = (seen[key] || 0) + 1; c.nth = seen[key]; }
@@ -395,7 +409,7 @@ function route() {
   if (moved) {
     // The lists of dungeons and interiors have the whole map beside them.
     Object.assign(view, here ? here.view : tab === "map" ? worldView : { k: 0 });
-    if (!view.k && (here || tab !== "map")) Object.assign(view, { x: wide() / 2, y: high() / 2, k: fit() * 0.95 });
+    if (!view.k && (here || tab !== "map")) Object.assign(view, { x: wide() / 2, y: high() / 2, k: least() });
     if (here) for (const r of here.rooms) if (!r.c) room(r.area, r.number, true).then(c => { r.c = c; paint(); });
     limit(); $("body").scrollTop = 0;
     if (chosen && !here) fly(chosen.wx, chosen.wy, Math.max(view.k, 1.5)); // inside, the picture opens whole
@@ -439,14 +453,18 @@ const size = () => [canvas.clientWidth, canvas.clientHeight];
 const wide = () => here ? here.w : WORLD_W, high = () => here ? here.h : WORLD_H;
 let worldView = { x: WORLD_W / 2, y: WORLD_H / 2, k: 0 };
 const fit = () => Math.min(size()[0] / wide(), size()[1] / high()), most = () => Math.max(4, fit());
+const least = () => { // a place from inside leaves room for what lies over its plan
+  const [w, h] = size(), side = here && here.floor !== undefined ? 72 : 0, top = here ? (h < 500 ? 84 : 56) : 0;
+  return Math.max(0.05, Math.min((w - 2 * side) / wide(), (h - 2 * top) / high()) * 0.95);
+};
 const toScreen = (x, y) => { const [w, h] = size(); return [(x - view.x) * view.k + w / 2, (y - view.y) * view.k + h / 2]; };
 function limit() {
-  view.k = Math.min(most(), Math.max(fit() * 0.95, view.k));
+  view.k = Math.min(most(), Math.max(least(), view.k));
   view.x = Math.min(wide(), Math.max(0, view.x)); view.y = Math.min(high(), Math.max(0, view.y));
 }
 function zoomAt(f, sx, sy) {
   const [w, h] = size(), x = view.x + (sx - w / 2) / view.k, y = view.y + (sy - h / 2) / view.k;
-  view.k = Math.min(most(), Math.max(fit() * 0.95, view.k * f));
+  view.k = Math.min(most(), Math.max(least(), view.k * f));
   view.x = x - (sx - w / 2) / view.k; view.y = y - (sy - h / 2) / view.k;
   limit(); paint();
 }
@@ -720,7 +738,7 @@ function placeList(list, from) { // what is left first, then what he has
   markRow();
 }
 function drawDungeon(list) {
-  const d = dungeons.find(d => d.floors.includes(here)), rooms = d.floors.flatMap(f => f.rooms).filter(r => r.visit), me = linkHome();
+  const d = dungeons.find(d => d.floors.includes(here)), rooms = d.floors.flatMap(f => f.rooms).filter(r => r.visit);
   list.append(button("back", "‹ " + t.back, () => open("dungeons")), make("div", "title", icon(DUNGEON_ICON[d.i], "big"), dungeonName(d)));
   const facts = make("div", "facts");
   if (d.clear) facts.append(line(t.state, cleared(d) ? t.done : t.undone, cleared(d)));
@@ -730,11 +748,7 @@ function drawDungeon(list) {
   list.append(facts);
   const small = d.fights.filter(f => !f.boss);
   if (small.length) group(list, "mini", [t.mini], small.filter(beaten).length + " / " + small.length, make("div", "facts", ...small.map(f => line(t.fights[f.name], beaten(f) ? t.beaten : t.alive, beaten(f)))));
-  if (d.floors.length > 1) list.append(make("div", "floors", ...d.floors.map(f => {
-    const b = make("button", "", (me && me.one === f ? "◎ " : "") + floorName(f), make("small", "", f.places.length ? complete(f) ? "✓" : tally(f.places) : "–"));
-    b.setAttribute("aria-pressed", String(f === here)); b.onclick = () => open(f.hash);
-    return b;
-  })));
+  if (d.floors.length > 1) list.append(make("h2", "", floorTitle(here)));
   placeList(list, here.places);
 }
 function drawCaves(list) {
@@ -797,7 +811,37 @@ function labels() {
   $("link").textContent = "◎";
   for (const [id, key] of [["tabMap", "map"], ["tabDungeons", "dungeons"], ["tabCaves", "caves"], ["tabItems", "items"]]) { $(id).textContent = t[key]; $(id).setAttribute("aria-selected", String(tab === key)); }
 }
-function drawAll() { labels(); drawHeader(); drawChips(); drawCard(); drawHere(); drawList(); drawWhere(); paint(); }
+// Over the plan of a place: its floors, one above the other as they are, and how much of each thing is taken.
+const TALLY = [80, 81, 82, 83, 98, 99]; // map, compass, big key, small keys, hearts; then items, and the rest by kind
+let wholeDungeon = false;
+function refill(box, parts) { // drawn again without losing the focus
+  const focus = [...box.children].indexOf(document.activeElement);
+  box.replaceChildren(...parts); if (focus >= 0 && box.children[focus]) box.children[focus].focus();
+}
+function drawPlan() {
+  const d = here && dungeons.find(d => d.floors.includes(here)), many = !!d && d.floors.length > 1, me = linkHome();
+  $("floors").hidden = !many; $("tally").hidden = !here || !playing();
+  if (many) refill($("floors"), d.floors.map(f => {
+    const all = complete(f), b = make("button", f.places.length && all ? "done" : "", (me && me.one === f ? "◎ " : "") + floorName(f), make("small", "", f.places.length ? (all ? "✓ " : "") + tally(f.places) : "–"));
+    b.setAttribute("aria-pressed", String(f === here)); b.onclick = () => open(f.hash);
+    return b;
+  }));
+  if (!here) return;
+  const kinds = new Map(), whole = many && wholeDungeon;
+  for (const p of whole ? d.places : here.places) {
+    const rank = TALLY.indexOf(p.item), key = rank >= 0 ? rank : p.kind === 1 ? 10 + p.item : 200 + p.kind;
+    if (!kinds.has(key)) kinds.set(key, { icon: key >= 200 ? KIND_ICON[p.kind] : placeIcon(p), name: key >= 200 ? t.kinds[p.kind] : nameOf(p.item), all: [] });
+    kinds.get(key).all.push(p);
+  }
+  const parts = [...kinds].sort((a, b) => a[0] - b[0]).map(([, k]) => {
+    const chip = make("span", complete({ places: k.all }) ? "done" : "", icon(k.icon), tally(k.all));
+    chip.title = k.name; chip.setAttribute("role", "img"); chip.setAttribute("aria-label", k.name + " " + tally(k.all));
+    return chip;
+  });
+  if (many) parts.unshift(button("", (whole ? t.whole : floorTitle(here)) + " ⇄", () => { wholeDungeon = !wholeDungeon; drawPlan(); }));
+  refill($("tally"), parts);
+}
+function drawAll() { labels(); drawHeader(); drawChips(); drawPlan(); drawCard(); drawHere(); drawList(); drawWhere(); paint(); }
 for (const [id, key] of [["tabMap", "map"], ["tabDungeons", "dungeons"], ["tabCaves", "caves"], ["tabItems", "items"]]) $(id).onclick = () => open(key);
 $("in").onclick = () => { flight++; zoomAt(1.6, ...size().map(v => v / 2)); };
 $("out").onclick = () => { flight++; zoomAt(1 / 1.6, ...size().map(v => v / 2)); };

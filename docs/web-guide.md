@@ -10,7 +10,7 @@ language. Four sections, each with its own address, so the browser's back button
 | Section | Address | What it has |
 |---|---|---|
 | Map | `#map` | The list of what is missing, in groups that fold; a click flies the map to it. For something inside, the map marks the entrance, a card shows the room and "See it from inside" opens the place. |
-| Dungeons | `#dungeons`, `#dungeons/1/0` (dungeon, floor) | The six dungeons and the Royal Crypt: completed or not, things found. Each one: its boss and mini-bosses, rooms visited, and floor by floor its whole plan with everything marked, fights included. |
+| Dungeons | `#dungeons`, `#dungeons/1/0` (dungeon, floor) | The six dungeons and the Royal Crypt: completed or not, things found. Each one: its boss and mini-bosses, rooms visited, and floor by floor its whole plan with everything marked, fights included. Over the plan: the floors in a column to pick from, and an icon with taken/total for each thing (map, compass, keys, hearts, items, kinstones, shells, rupees), of the floor or, at a press, of the whole dungeon. |
 | Indoors | `#caves`, `#caves/12` | Some 200 caves, houses, Minish holes and the like, by region; each opens as one picture of its rooms. Those with nothing to find are behind a box. |
 | Inventory | `#items` | The items owned. |
 
