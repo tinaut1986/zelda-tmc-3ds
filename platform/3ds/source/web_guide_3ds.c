@@ -6,6 +6,7 @@
 #include "port_color_grade.h"
 #include "port_second_screen_state.h"
 #include "port_second_screen_worldmap.h"
+#include "port_text_i18n.h"
 #include "tmc3ds_build_config.h"
 #include "tmc3ds_version.h"
 #include "web_guide_rom_3ds.h"
@@ -117,10 +118,15 @@ static void PutHex(Json* j, const uint8_t* bytes, unsigned n) {
     Put(j, "\"");
 }
 
+/* The game's Language, or 6 for a USA ROM with the Russian fan translation. */
+static unsigned GuideLanguage(const SecondScreenSnapshot* s) {
+    return Port_Text_GetLanguage() == PORT_TEXT_RU ? 6u : s->language;
+}
+
 /* Sent once per page: what does not change while it is open. */
 static void BuildMeta(Json* j, const SecondScreenSnapshot* s) {
     Put(j, "{\"version\":\"%s\",\"rom\":\"%s\",\"lang\":%u,\"map\":[240,160]", TMC_PORT_VERSION_LABEL,
-        WebGuideRom_Region(), s->language);
+        WebGuideRom_Region(), GuideLanguage(s));
     /* COLOURS, so the browser shows the game's palettes like the top screen (port_color_grade.h; without the shadow
      * and midtone lifts): what each of a channel's 32 levels becomes, and the saturation. */
     const PortColourGrade* grade = Port_ColourGrade_Current();
@@ -164,7 +170,7 @@ static void BuildState(Json* j, const SecondScreenSnapshot* s) {
         Put(j, "{\"game\":0}");
         return;
     }
-    Put(j, "{\"game\":1,\"area\":%u,\"areaName\":", s->area);
+    Put(j, "{\"game\":1,\"lang\":%u,\"area\":%u,\"areaName\":", GuideLanguage(s), s->area);
     PutString(j, s->areaName);
     Put(j, ",\"dungeon\":%d,\"hasMap\":%u,\"revealed\":%lu", (s->areaFlags & SECOND_SCREEN_AR_IS_DUNGEON) != 0,
         s->hasWorldMap, (unsigned long)Port_SecondScreenWorldMap_RevealedMask(s->windcrests));

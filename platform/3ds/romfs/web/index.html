@@ -144,8 +144,8 @@ const TEXT = {
         see:"Ver por dentro", back:"Volver", onMap:"Ver en el mapa", done:"Completada", undone:"Sin completar", boss:"Jefe", mini:"Minijefes y combates", beaten:"Vencido", alive:"Sin vencer",
         visited:"Salas visitadas", taken:"Cosas conseguidas", floor:"Planta", state:"Estado", empty:"Aquí no hay nada que encontrar.", whole:"Toda la mazmorra", also:"Mostrar también los que no tienen nada",
         floors:{ out:"Exterior", more:"Cima", all:"Plano" }, cavesNote:"Cuevas, casas y agujeros minish, por zonas. Abre uno para verlo por dentro.",
-        fights:{ madderpillar:"Ciempiés", chuchu:"Chuchu verde gigante", spinychu:"Chuchus con pinchos", helmasaur:"Helmasaurios", gleerok:"Gleerok", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Mazaal", scissors:"Escarabajos tijera",
-                 bluechu:"Chuchu azul gigante", madderpillars:"Dos ciempiés", octorok:"Octorok gigante", reddarknut:"Darknut rojo", gyorg:"Pareja de Gyorg", soldiers:"Soldados con bola y cadena", vaati:"Vaati", gibdo:"Gibdos" },
+        fights:{ madderpillar:"Imos", chuchu:"Gran chuchu verde", spinychu:"Chuchus pinchos", helmasaur:"Yelmosaurios", gleerok:"Gleeok", darknut:"Darknut", eyegore:"Ojos diana", mazaal:"Hisse", scissors:"Ciervos voladores",
+                 bluechu:"Gran chuchu azul", madderpillars:"Dos Imos", octorok:"Ferrus negro", reddarknut:"Darknut rojo", gyorg:"Gyorg", soldiers:"Ferrobolas", vaati:"Vaati", gibdo:"Gibdos" },
         kindsIn:{ cave:"Cueva", dig:"Cueva excavada", minish:"Cueva minish", village:"Aldea minish", path:"Sendero minish", house:"Casa", minishhouse:"Casa minish", tree:"Interior de un árbol", dojo:"Dojo", fairy:"Fuente de las hadas", beanstalk:"Planta trepadora",
                   statue:"Interior de un Armos", attic:"Desván", tower:"Torre", grave:"Tumba", sewer:"Alcantarillas", fountain:"Cueva de la fuente", castle:"Castillo" }, all:"Mostrar todo", nothing:"Quitar todo", found:"Ocultar lo que ya tienes", complete:"Aquí no falta nada.", loading:"Cargando...",
         own:{ 112:"Mariposa: flechas más rápidas", 113:"Mariposa: cavar más rápido", 114:"Mariposa: nadar más rápido",
@@ -153,7 +153,67 @@ const TEXT = {
         off:"Todos los tipos están ocultos. Elige uno encima del mapa.", fusion:"Aparece al fusionar piedras de la suerte", inside:"Está dentro. El mapa marca la entrada.", noPicture:"Esta sala no tiene imagen.",
         got:"Ya lo tienes", here:"Estás aquí", spot:"En el mismo sitio", close:"Cerrar", zoomIn:"Acercar", zoomOut:"Alejar", link:"Ir a Link", unknown:"Objeto",
         kinds:["Corazones","Objetos","Técnicas","Piedras","Caracolas","Rupias","Mazmorras"], kin:["piedra dorada","piedra roja","piedra azul","piedra verde"],
-        gear:"Objetos", quest:"Elementos y equipo", skills:"Técnicas de espada", carried:"Objetos de misión", used:"entregado", pieces:"Trozos de corazón" }
+        gear:"Objetos", quest:"Elementos y equipo", skills:"Técnicas de espada", carried:"Objetos de misión", used:"entregado", pieces:"Trozos de corazón" },
+  fr: { connecting:"Connexion…", live:"Connecté à la console", lost:"Connexion perdue, nouvel essai…", title:"Charge une partie sur la console pour voir ce qu'il reste à trouver.",
+        map:"Carte", dungeons:"Donjons", caves:"Intérieurs", items:"Inventaire",
+        see:"Voir l'intérieur", back:"Retour", onMap:"Voir sur la carte", done:"Terminé", undone:"Non terminé", boss:"Boss", mini:"Mini-boss et combats", beaten:"Vaincu", alive:"Pas encore vaincu",
+        visited:"Salles visitées", taken:"Objets trouvés", floor:"Étage", state:"État", empty:"Il n'y a rien à trouver ici.", whole:"Tout le donjon", also:"Montrer aussi les lieux où il n'y a rien",
+        floors:{ out:"Extérieur", more:"Sommet", all:"Plan" }, cavesNote:"Grottes, maisons et trous minish, par région. Ouvre un lieu pour voir l'intérieur.",
+        fights:{ madderpillar:"Chenille", chuchu:"Blob Vert Géant", spinychu:"Blobs piquants", helmasaur:"Hiploops", gleerok:"Gleeok", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Ohisse", scissors:"Scarabées-ciseaux",
+                 bluechu:"Blob Bleu Géant", madderpillars:"Deux Chenilles", octorok:"Octorok Géant", reddarknut:"Darknut rouge", gyorg:"Couple de Gyorgs", soldiers:"Chevaliers Fléau", vaati:"Vaati", gibdo:"Gibdos" },
+        kindsIn:{ cave:"Grotte", dig:"Grotte creusée", minish:"Grotte minish", village:"Village minish", path:"Sentier minish", house:"Maison", minishhouse:"Maison minish", tree:"Intérieur d'un arbre", dojo:"Dojo", fairy:"Fontaine des fées", beanstalk:"Haricot géant",
+                  statue:"Intérieur d'un Armos", attic:"Grenier", tower:"Tour", grave:"Tombe", sewer:"Égouts", fountain:"Grotte de la fontaine", castle:"Château" }, all:"Tout montrer", nothing:"Tout cacher", found:"Cacher ce que tu as déjà", complete:"Il ne manque rien ici.", loading:"Chargement...",
+        own:{ 112:"Papillon : flèches plus rapides", 113:"Papillon : creuser plus vite", 114:"Papillon : nager plus vite",
+              115:"Attaque Tornade chargée plus vite", 116:"Division plus rapide", 117:"Grande Tornade plus longue" },
+        off:"Tous les types sont cachés. Choisis-en un au-dessus de la carte.", fusion:"Apparaît après un assemblage de Fragments du Bonheur", inside:"C'est à l'intérieur. La carte montre l'entrée.", noPicture:"Cette salle n'a pas d'image.",
+        got:"Tu l'as déjà", here:"Tu es ici", spot:"Au même endroit", close:"Fermer", zoomIn:"Zoom avant", zoomOut:"Zoom arrière", link:"Aller à Link", unknown:"Objet",
+        kinds:["Cœurs","Objets","Techniques","Fragments","Coquillages","Rubis","Donjons"], kin:["fragment doré","fragment rouge","fragment bleu","fragment vert"],
+        gear:"Objets", quest:"Éléments et équipement", skills:"Techniques d'épée", carried:"Objets de quête", used:"remis", pieces:"Quarts de cœur" },
+  de: { connecting:"Verbinden…", live:"Mit der Konsole verbunden", lost:"Verbindung verloren, neuer Versuch…", title:"Lade einen Spielstand auf der Konsole, um zu sehen, was es zu finden gibt.",
+        map:"Karte", dungeons:"Dungeons", caves:"Innenräume", items:"Inventar",
+        see:"Von innen ansehen", back:"Zurück", onMap:"Auf der Karte ansehen", done:"Abgeschlossen", undone:"Nicht abgeschlossen", boss:"Boss", mini:"Zwischenbosse und Kämpfe", beaten:"Besiegt", alive:"Noch nicht besiegt",
+        visited:"Besuchte Räume", taken:"Gefunden", floor:"Etage", state:"Status", empty:"Hier gibt es nichts zu finden.", whole:"Ganzer Dungeon", also:"Auch Orte zeigen, an denen es nichts gibt",
+        floors:{ out:"Außen", more:"Gipfel", all:"Plan" }, cavesNote:"Höhlen, Häuser und Minish-Löcher, nach Gebiet. Öffne einen Ort, um ihn von innen zu sehen.",
+        fights:{ madderpillar:"Imos", chuchu:"Grüner Riesenschleim", spinychu:"Dornen-Schleime", helmasaur:"Eisenmasken", gleerok:"Glirock", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Quartoxuma", scissors:"Scherenkäfer",
+                 bluechu:"Blauer Riesenschleim", madderpillars:"Zwei Imos", octorok:"Großer Oktorok", reddarknut:"Roter Darknut", gyorg:"Gyorg-Paar", soldiers:"Eisenkugel-Soldaten", vaati:"Vaati", gibdo:"Gibdos" },
+        kindsIn:{ cave:"Höhle", dig:"Gegrabene Höhle", minish:"Minish-Höhle", village:"Minish-Dorf", path:"Minish-Pfad", house:"Haus", minishhouse:"Minish-Haus", tree:"In einem Baum", dojo:"Dojo", fairy:"Feenquelle", beanstalk:"Bohnenranke",
+                  statue:"In einem Armos", attic:"Dachboden", tower:"Turm", grave:"Grab", sewer:"Kanalisation", fountain:"Brunnenhöhle", castle:"Schloss" }, all:"Alle zeigen", nothing:"Alle ausblenden", found:"Gefundenes ausblenden", complete:"Hier fehlt nichts.", loading:"Lädt...",
+        own:{ 112:"Schmetterling: schnellere Pfeile", 113:"Schmetterling: schneller graben", 114:"Schmetterling: schneller schwimmen",
+              115:"Wirbelattacke lädt schneller", 116:"Schnellere Teilung", 117:"Längere große Wirbelattacke" },
+        off:"Alle Arten sind ausgeblendet. Wähle eine über der Karte.", fusion:"Erscheint nach dem Verschmelzen von Glücksfragmenten", inside:"Im Inneren. Die Karte zeigt den Eingang.", noPicture:"Von diesem Raum gibt es kein Bild.",
+        got:"Hast du schon", here:"Du bist hier", spot:"Am selben Ort", close:"Schließen", zoomIn:"Vergrößern", zoomOut:"Verkleinern", link:"Zu Link", unknown:"Gegenstand",
+        kinds:["Herzen","Gegenstände","Techniken","Fragmente","Muscheln","Rubine","Dungeons"], kin:["goldenes Fragment","rotes Fragment","blaues Fragment","grünes Fragment"],
+        gear:"Gegenstände", quest:"Elemente und Ausrüstung", skills:"Schwerttechniken", carried:"Questgegenstände", used:"abgegeben", pieces:"Herzteile" },
+  it: { connecting:"Connessione…", live:"Connesso alla console", lost:"Connessione persa, nuovo tentativo…", title:"Carica una partita sulla console per vedere cosa c'è da trovare.",
+        map:"Mappa", dungeons:"Labirinti", caves:"Interni", items:"Inventario",
+        see:"Vedi l'interno", back:"Indietro", onMap:"Vedi sulla mappa", done:"Completato", undone:"Non completato", boss:"Boss", mini:"Miniboss e scontri", beaten:"Sconfitto", alive:"Non ancora sconfitto",
+        visited:"Stanze visitate", taken:"Cose trovate", floor:"Piano", state:"Stato", empty:"Qui non c'è niente da trovare.", whole:"Tutto il labirinto", also:"Mostra anche i luoghi in cui non c'è niente",
+        floors:{ out:"Esterno", more:"Cima", all:"Pianta" }, cavesNote:"Grotte, case e buchi Minish, per zona. Aprine uno per vederlo dall'interno.",
+        fights:{ madderpillar:"Imos", chuchu:"Grande Chu Chu verde", spinychu:"Chu Chu Spina", helmasaur:"Hiplup", gleerok:"Gleeok", darknut:"Darknut", eyegore:"Igor", mazaal:"Ois", scissors:"Cervi volanti",
+                 bluechu:"Grande Chu Chu blu", madderpillars:"Due Imos", octorok:"Grande Octorok", reddarknut:"Darknut rosso", gyorg:"Coppia di Gyorg", soldiers:"Soldati di Ferro", vaati:"Vaati", gibdo:"Ghibdo" },
+        kindsIn:{ cave:"Grotta", dig:"Grotta scavata", minish:"Grotta Minish", village:"Villaggio Minish", path:"Sentiero Minish", house:"Casa", minishhouse:"Casa Minish", tree:"Interno di un albero", dojo:"Dojo", fairy:"Fonte delle fate", beanstalk:"Pianta di fagioli",
+                  statue:"Interno di un Armos", attic:"Soffitta", tower:"Torre", grave:"Tomba", sewer:"Fogne", fountain:"Grotta della fontana", castle:"Castello" }, all:"Mostra tutto", nothing:"Nascondi tutto", found:"Nascondi ciò che hai già", complete:"Qui non manca niente.", loading:"Caricamento...",
+        own:{ 112:"Farfalla: frecce più veloci", 113:"Farfalla: scavi più in fretta", 114:"Farfalla: nuoti più in fretta",
+              115:"Attacco Vortice caricato più in fretta", 116:"Divisione più veloce", 117:"Grande Vortice più lungo" },
+        off:"Tutti i tipi sono nascosti. Scegline uno sopra la mappa.", fusion:"Appare dopo aver unito i Frammenti di gioia", inside:"È all'interno. La mappa mostra l'entrata.", noPicture:"Questa stanza non ha immagine.",
+        got:"Ce l'hai già", here:"Sei qui", spot:"Nello stesso punto", close:"Chiudi", zoomIn:"Ingrandisci", zoomOut:"Riduci", link:"Vai a Link", unknown:"Oggetto",
+        kinds:["Cuori","Oggetti","Tecniche","Frammenti","Conchiglie","Rupie","Labirinti"], kin:["frammento dorato","frammento rosso","frammento blu","frammento verde"],
+        gear:"Oggetti", quest:"Elementi ed equipaggiamento", skills:"Tecniche di spada", carried:"Oggetti delle missioni", used:"consegnato", pieces:"Frammenti di cuore" },
+  ru: { connecting:"Подключение…", live:"Консоль подключена", lost:"Связь потеряна, новая попытка…", title:"Загрузи игру на консоли, чтобы увидеть, что можно найти.",
+        map:"Карта", dungeons:"Подземелья", caves:"Внутри", items:"Инвентарь",
+        see:"Посмотреть внутри", back:"Назад", onMap:"Показать на карте", done:"Пройдено", undone:"Не пройдено", boss:"Босс", mini:"Мини-боссы и бои", beaten:"Победа", alive:"Ещё нет победы",
+        visited:"Посещено комнат", taken:"Найдено", floor:"Этаж", state:"Состояние", empty:"Здесь нечего искать.", whole:"Всё подземелье", also:"Показать и места, где ничего нет",
+        floors:{ out:"Снаружи", more:"Вершина", all:"План" }, cavesNote:"Пещеры, дома и норы Минишей по областям. Открой место, чтобы увидеть его внутри.",
+        fights:{ madderpillar:"Бешеная Гусеница", chuchu:"Гигантский Зелёный Чучу", spinychu:"Шипастые Чучу", helmasaur:"Шлемозавры", gleerok:"Глирок", darknut:"Рыцарь", eyegore:"Циклопы", mazaal:"Мазаал", scissors:"Жуки-секачи",
+                 bluechu:"Гигантский Синий Чучу", madderpillars:"Две Бешеные Гусеницы", octorok:"Гигантский Окторок", reddarknut:"Красный Рыцарь", gyorg:"Гёрг и Гёргина", soldiers:"Воины с цепом", vaati:"Ваати", gibdo:"Мумии" },
+        kindsIn:{ cave:"Пещера", dig:"Вырытая пещера", minish:"Пещера Минишей", village:"Деревня Минишей", path:"Тропа Минишей", house:"Дом", minishhouse:"Дом Минишей", tree:"Внутри дерева", dojo:"Додзё", fairy:"Источник фей", beanstalk:"Бобовый стебель",
+                  statue:"Внутри Армоса", attic:"Чердак", tower:"Башня", grave:"Могила", sewer:"Подземные ходы", fountain:"Пещера фонтана", castle:"Замок" }, all:"Показать всё", nothing:"Скрыть всё", found:"Скрыть найденное", complete:"Здесь всё найдено.", loading:"Загрузка...",
+        own:{ 112:"Бабочка: стрелы быстрее", 113:"Бабочка: копать быстрее", 114:"Бабочка: плавать быстрее",
+              115:"Круговая Атака заряжается быстрее", 116:"Быстрое разделение", 117:"Великая Круговая Атака дольше" },
+        off:"Все виды скрыты. Выбери вид над картой.", fusion:"Появляется после соединения Камней Удачи", inside:"Это внутри. На карте отмечен вход.", noPicture:"Для этой комнаты нет изображения.",
+        got:"Уже есть", here:"Ты здесь", spot:"В том же месте", close:"Закрыть", zoomIn:"Приблизить", zoomOut:"Отдалить", link:"К Линку", unknown:"Предмет",
+        kinds:["Сердца","Предметы","Приёмы","Камни Удачи","Ракушки","Рупии","Подземелья"], kin:["золотой камень","красный камень","синий камень","зелёный камень"],
+        gear:"Предметы", quest:"Элементы и снаряжение", skills:"Приёмы с мечом", carried:"Предметы заданий", used:"отдано", pieces:"Части сердца" }
 };
 const KIND_ICON = [99, 1, 72, 128 + 13, 63, 84, 83];
 const [KINSTONE, SHELLS, LINK] = [92, 63, 146]; // LINK: the icon after the kinstone pieces, his face
@@ -170,7 +230,8 @@ const $ = id => document.getElementById(id);
 const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const sleep = ms => new Promise(f => setTimeout(f, ms));
 
-let t = navigator.language.startsWith("es") ? TEXT.es : TEXT.en;
+const LANGS = ["en", "en", "fr", "de", "es", "it", "ru"]; // by the game's language; 6 is the Russian fan translation
+let t = TEXT[navigator.language.slice(0, 2)] || TEXT.en;
 let meta = null, state = null, pos = null, link = "connecting", tab = "map", chosen = null, places = [], data = null;
 const itemNames = [];
 let placeNames = [];
@@ -806,7 +867,7 @@ function drawWhere() {
   $("where").textContent = playing() && pos && pos.game ? [state.areaName, region && region[5]].filter((v, i, a) => real(v) && a.indexOf(v) === i).join(" · ") : "";
 }
 function labels() {
-  document.documentElement.lang = t === TEXT.es ? "es" : "en";
+  document.documentElement.lang = Object.keys(TEXT).find(k => TEXT[k] === t);
   for (const [id, key] of [["in", "zoomIn"], ["out", "zoomOut"], ["link", "link"]]) { $(id).title = t[key]; $(id).setAttribute("aria-label", t[key]); }
   $("link").textContent = "◎";
   for (const [id, key] of [["tabMap", "map"], ["tabDungeons", "dungeons"], ["tabCaves", "caves"], ["tabItems", "items"]]) { $(id).textContent = t[key]; $(id).setAttribute("aria-selected", String(tab === key)); }
@@ -855,13 +916,15 @@ events.onerror = () => { link = "lost"; drawHeader(); };
 on("meta", m => {
   const first = !meta, other = meta && (meta.version !== m.version || meta.rom !== m.rom);
   if (other) { location.reload(); return; }
-  meta = m; saturation = m.saturation; levels = levels.map((_, i) => parseInt(m.levels.substr(i * 2, 2), 16)); t = m.lang === 4 ? TEXT.es : TEXT.en;
+  meta = m; saturation = m.saturation; levels = levels.map((_, i) => parseInt(m.levels.substr(i * 2, 2), 16)); t = TEXT[LANGS[m.lang]] || TEXT.en;
   if (first) { loadPlaces(); loadIcons(); loadBackdrop(); }
   drawAll();
 });
 on("names", m => { m.names.forEach((n, i) => { itemNames[m.from + i] = n; }); if (m.from >= 96) drawAll(); });
 on("places", m => { placeNames = m.names; drawAll(); });
-on("state", s => { state = s; refresh(); drawAll(); });
+on("state", s => {
+  if (meta && s.lang !== undefined && s.lang !== meta.lang) { location.reload(); return; } // a game in another language
+  state = s; refresh(); drawAll(); });
 on("position", p => {
   const first = !pos; pos = p; drawWhere(); drawHere(); paint();
   const home = linkHome();

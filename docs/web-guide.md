@@ -4,8 +4,9 @@ OPTIONS -> SYSTEM -> WEB GUIDE (`web_guide=0|1` in `tmc3ds.ini`, off by default)
 an address such as `192.168.1.50:8080`; a browser on the same network that opens it sees the game in progress: all of
 Hyrule drawn with the game's own graphics, Link on it, and a marker for every heart, item, sword skill, kinstone, shells
 chest, rupee chest and dungeon item; those already taken carry a green check, and a box hides them. Each kind can be
-shown or hidden, or all at once. Texts are Spanish or English; the item and region names come from the ROM, in the save's
-language. Four sections, each with its own address, so the browser's back button works:
+shown or hidden, or all at once. The page is in the game's language: English, French, German, Spanish
+or Italian, and Russian with the USA ROM's Russian fan translation. The item and region names come from the ROM; the bosses'
+are the figurines', copied into the page's texts (`TEXT` in `index.html`). Four sections, each with its own address, so the browser's back button works:
 
 | Section | Address | What it has |
 |---|---|---|
@@ -29,7 +30,7 @@ The game thread only runs `WebGuide_Tick` (the switch): the data is the snapshot
 
 | Request | Answer |
 |---|---|
-| `/` | `romfs:/web/index.html`, ~55 KB, no outside resources |
+| `/` | `romfs:/web/index.html`, ~75 KB, no outside resources |
 | `/places` | the list of places of the ROM's region, `romfs:/web/places-usa.json` or `places-eu.json`, ~45 KB (below) |
 | `/icons` | 147 icons of 24x24 RGBA5551 from the ROM: items 0-127, the kinstone pieces 101-118 and Link's face (the pause map's marker) |
 | `/gfx/room/A/R` | a room's map (area A, room R), as pieces |
@@ -99,6 +100,7 @@ The first prototype (map and items only), same console and day; `>25 ms` counts 
 
 ## Known limits
 
+- Another fan translation shows the page in English, and its names only if it keeps the ROM's own letters and tables.
 - What a place needs (an item, a fusion, a point of the story) is only told for the fusions; the rest is just marked.
 - Rooms are drawn as the ROM has them: what the game adds while playing (doors opened, people, chests) is not in them.
 - The marks were checked with a save in the Cave of Flames (Deepwood Shrine completed): the bosses and the completed mark
