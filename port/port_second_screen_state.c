@@ -85,9 +85,11 @@ static void RefreshRegionNames(int saveLanguage) {
     }
 }
 
-/* The items' names, one read a tick so no frame pays for all of them. Written and read under the snapshot
- * lock, which the text engine's call stays out of. */
-static char sItemNames[SECOND_SCREEN_ITEM_NAMES][SECOND_SCREEN_ITEM_NAME_LEN];
+/* The items' names, then the places' (the banner texts, by gAreaMetadata's location), one read a tick so no frame
+ * pays for all of them. Written and read under the snapshot lock, which the text engine's call stays out of. */
+extern const u16 gUnk_08108DE8[]; /* enterRoomTextboxManager.c */
+enum { NAMES_READ = SECOND_SCREEN_ITEM_NAMES + SECOND_SCREEN_PLACE_NAMES };
+static char sItemNames[NAMES_READ][SECOND_SCREEN_ITEM_NAME_LEN];
 static int sItemNamesLang = -1;
 static uint32_t sItemNamesRead;
 
@@ -98,9 +100,14 @@ static void RefreshItemNames(int saveLanguage) {
         SNAPSHOT_MUTEX_UNLOCK(&sSnapshotMutex);
         sItemNamesLang = saveLanguage;
     }
-    if (sItemNamesRead < SECOND_SCREEN_ITEM_NAMES) {
-        char name[SECOND_SCREEN_ITEM_NAME_LEN];
-        Port_GameText_ToUtf8(TEXT_INDEX(TEXT_ITEMS, sItemNamesRead), name, sizeof(name));
+    if (sItemNamesRead < NAMES_READ) {
+        char name[SECOND_SCREEN_ITEM_NAME_LEN] = "";
+        const u32 text = sItemNamesRead < SECOND_SCREEN_ITEM_NAMES
+                             ? TEXT_INDEX(TEXT_ITEMS, sItemNamesRead)
+                             : gUnk_08108DE8[sItemNamesRead - SECOND_SCREEN_ITEM_NAMES];
+        if (text != 0) {
+            Port_GameText_ToUtf8(text, name, sizeof(name));
+        }
         SNAPSHOT_MUTEX_LOCK(&sSnapshotMutex);
         memcpy(sItemNames[sItemNamesRead], name, sizeof(name));
         sItemNamesRead++;
@@ -108,20 +115,27 @@ static void RefreshItemNames(int saveLanguage) {
     }
 }
 
-int Port_SecondScreenState_ItemName(uint32_t item, char out[SECOND_SCREEN_ITEM_NAME_LEN]) {
+static int CopyName(uint32_t index, char out[SECOND_SCREEN_ITEM_NAME_LEN]) {
     int ready;
     SNAPSHOT_MUTEX_LOCK(&sSnapshotMutex);
-    ready = sItemNamesRead == SECOND_SCREEN_ITEM_NAMES && item < SECOND_SCREEN_ITEM_NAMES;
+    ready = sItemNamesRead == NAMES_READ;
     if (ready) {
-        memcpy(out, sItemNames[item], SECOND_SCREEN_ITEM_NAME_LEN);
+        memcpy(out, sItemNames[index], SECOND_SCREEN_ITEM_NAME_LEN);
     }
     SNAPSHOT_MUTEX_UNLOCK(&sSnapshotMutex);
     return ready;
 }
 
+int Port_SecondScreenState_ItemName(uint32_t item, char out[SECOND_SCREEN_ITEM_NAME_LEN]) {
+    return item < SECOND_SCREEN_ITEM_NAMES && CopyName(item, out);
+}
+
+int Port_SecondScreenState_PlaceName(uint32_t location, char out[SECOND_SCREEN_ITEM_NAME_LEN]) {
+    return location < SECOND_SCREEN_PLACE_NAMES && CopyName(SECOND_SCREEN_ITEM_NAMES + location, out);
+}
+
 /* The banner text of the area Link is in (enterRoomTextboxManager.c), read when the area or the language
  * changes: like the region names, only the game thread may use the text engine. */
-extern const u16 gUnk_08108DE8[];
 static char sAreaName[SECOND_SCREEN_REGION_NAME_LEN];
 static int sAreaNameKey = -1;
 
@@ -223,6 +237,7 @@ void Port_SecondScreenState_Publish(void) {
         RefreshAreaName(next.area, gSaveHeader->language);
         memcpy(next.areaName, sAreaName, sizeof(next.areaName));
         memcpy(next.inventory, gSave.inventory, sizeof(next.inventory));
+        memcpy(next.saveFlags, gSave.flags, sizeof(next.saveFlags));
         next.equippedA = gSave.stats.equipped[SLOT_A];
         next.equippedB = gSave.stats.equipped[SLOT_B];
         next.equippedSlotA = next.equippedA ? gItemMetaData[next.equippedA].menuSlot : 0xFF;
@@ -245,7 +260,6 @@ void Port_SecondScreenState_Publish(void) {
         if ((next.areaFlags & SECOND_SCREEN_AR_HAS_KEYS) && next.dungeonIdx < 0x10) {
             next.dungeonKeys = gSave.dungeonKeys[next.dungeonIdx];
             next.dungeonItemBits = gSave.dungeonItems[next.dungeonIdx];
-            memcpy(next.saveFlags, gSave.flags, sizeof(next.saveFlags));
             next.dungeonMapX = gRoomTransition.player_status.dungeon_map_x;
             next.dungeonMapY = gRoomTransition.player_status.dungeon_map_y;
             next.dungeonEntryArea = gRoomTransition.player_status.dungeon_area;

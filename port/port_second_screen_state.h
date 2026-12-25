@@ -106,8 +106,8 @@ typedef struct {
      * (src/gameUtils.c) test. */
     uint8_t dungeonKeys;
     uint8_t dungeonItemBits;
-    /* gSave.flags verbatim, copied under the same dungeon gate (zeroed
-     * elsewhere). The dungeon map tests it exactly like the pause map
+    /* gSave.flags verbatim, everywhere (the web guide reads it outdoors too).
+     * The dungeon map tests it exactly like the pause map
      * (src/common.c): a room's lit fill once its ROOM_VISIT_MARKER flag is
      * set (IsRoomVisited), a chest marker gone once the chest's local flag
      * is set (opened), the boss skull once global flag dungeonIdx + 1 is
@@ -274,9 +274,13 @@ void Port_SecondScreenState_Read(SecondScreenSnapshot* out);
 /* The game's own names of the items (text category TEXT_ITEMS, one per item id) in the language of the save,
  * UTF-8. The game thread reads one a tick after a start or a change of language: false until all are there.
  * Any thread. Only on the 3DS. */
-#define SECOND_SCREEN_ITEM_NAMES 112
+#define SECOND_SCREEN_ITEM_NAMES 118
 #define SECOND_SCREEN_ITEM_NAME_LEN 64
 int Port_SecondScreenState_ItemName(uint32_t item, char out[SECOND_SCREEN_ITEM_NAME_LEN]);
+
+/* The same for the names the game shows on entering a place, by gAreaMetadata's location (0 has none). */
+#define SECOND_SCREEN_PLACE_NAMES 31
+int Port_SecondScreenState_PlaceName(uint32_t location, char out[SECOND_SCREEN_ITEM_NAME_LEN]);
 
 /* Called from the UI/JNI thread when the player taps an item on the second
  * screen. slot: 0 = A button, 1 = B button. Applied (and validated against

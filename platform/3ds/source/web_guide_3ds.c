@@ -3,10 +3,12 @@
 #include "debug_log_3ds.h"
 #include "net_3ds.h"
 #include "platform_3ds.h"
+#include "port_color_grade.h"
 #include "port_second_screen_state.h"
 #include "port_second_screen_worldmap.h"
 #include "tmc3ds_build_config.h"
 #include "tmc3ds_version.h"
+#include "web_guide_rom_3ds.h"
 
 #include <3ds.h>
 #include <arpa/inet.h>
@@ -24,7 +26,7 @@
 bool Port_Config_GetWebGuide(void); /* port_runtime_config.h: its integer types clash with libctru's */
 
 enum {
-    WG_CLIENTS = 4,          /* a page takes one; its three requests come and go */
+    WG_CLIENTS = 6,          /* a page takes one; its other requests come and go, two at a time */
     WG_REQUEST_MAX = 1024,   /* only the first line is used; a longer request is refused */
     WG_OUT_SIZE = 4096,      /* what one client has waiting to be sent */
     WG_IDLE_NAP_MS = 200,    /* nobody connected */
@@ -37,6 +39,8 @@ enum {
     WG_STALL_TIMEOUT_MS = 20000,
     WG_LISTEN_RETRY_MS = 2000,
     WG_STACK = 16 * 1024,
+    WG_ICON_BYTES = WEB_GUIDE_ICON_SIZE * WEB_GUIDE_ICON_SIZE * 2,
+    WG_PART_HEAD = 16,       /* before each piece of graphics: dest, unpacked size, stored bytes, packed */
 };
 
 typedef enum { WG_FREE, WG_READING, WG_SENDING, WG_EVENTS } WgMode;
@@ -51,9 +55,13 @@ typedef struct {
     FILE* file;              /* WG_SENDING: the page */
     const uint32_t* map;     /* WG_SENDING: the map's pixels still to convert */
     uint32_t mapLeft;
+    WebGuidePart parts[WEB_GUIDE_PARTS]; /* WG_SENDING: pieces of the ROM's graphics */
+    uint8_t partCount, part;
+    uint32_t partSent;       /* of the current one, its head included */
+    uint8_t icon, iconEnd;   /* WG_SENDING: the next item's icon */
     uint64_t since;          /* the last progress, osGetTime() */
     uint64_t positionAt, stateAt;
-    bool greeted, hasPosition, hasState;
+    bool greeted, placed, hasPosition, hasState;
     uint8_t names;           /* the next item name to send */
     char lastPosition[192];
     uint32_t lastState;      /* hash of the inventory message */
@@ -63,7 +71,7 @@ typedef struct {
 typedef struct {
     WgClient clients[WG_CLIENTS];
     SecondScreenSnapshot snap;
-    char json[3072];
+    char json[3840]; /* the largest message; it must fit a client's buffer with its event line */
 } WgData;
 
 static Thread sThread;
@@ -111,7 +119,16 @@ static void PutHex(Json* j, const uint8_t* bytes, unsigned n) {
 
 /* Sent once per page: what does not change while it is open. */
 static void BuildMeta(Json* j, const SecondScreenSnapshot* s) {
-    Put(j, "{\"version\":\"%s\",\"lang\":%u,\"map\":[240,160],\"regions\":[", TMC_PORT_VERSION_LABEL, s->language);
+    Put(j, "{\"version\":\"%s\",\"rom\":\"%s\",\"lang\":%u,\"map\":[240,160]", TMC_PORT_VERSION_LABEL,
+        WebGuideRom_Region(), s->language);
+    /* COLOURS, so the browser shows the game's palettes like the top screen (port_color_grade.h; without the shadow
+     * and midtone lifts): what each of a channel's 32 levels becomes, and the saturation. */
+    const PortColourGrade* grade = Port_ColourGrade_Current();
+    uint8_t levels[32];
+    Port_ColourGrade_ChannelLut(grade, levels);
+    Put(j, ",\"levels\":");
+    PutHex(j, levels, sizeof(levels));
+    Put(j, ",\"saturation\":%d,\"regions\":[", grade->mode == PORT_COLOUR_CUSTOM ? grade->saturation : 0);
     uint32_t seen = 0;
     bool first = true;
     for (int32_t y = 0; y < 160; y += 4) {
@@ -159,6 +176,8 @@ static void BuildState(Json* j, const SecondScreenSnapshot* s) {
         s->bottleContents[1], s->bottleContents[2], s->bottleContents[3]);
     Put(j, ",\"inventory\":");
     PutHex(j, s->inventory, sizeof(s->inventory));
+    Put(j, ",\"flags\":"); /* the save's flags: which chests and items are already taken */
+    PutHex(j, s->saveFlags, sizeof(s->saveFlags));
     /* The rooms of this area Link has been in: number and rectangle, in area pixels. */
     Put(j, ",\"rooms\":[");
     bool first = true;
@@ -179,6 +198,19 @@ static bool BuildNames(Json* j, unsigned from) {
     for (unsigned i = from; i < from + WG_NAMES && i < SECOND_SCREEN_ITEM_NAMES; ++i) {
         if (!Port_SecondScreenState_ItemName(i, name)) return false;
         if (i != from) Put(j, ",");
+        PutString(j, name);
+    }
+    Put(j, "]}");
+    return !j->full;
+}
+
+/* The names the game shows on entering a place, by the location number of the lists of places. */
+static bool BuildPlaceNames(Json* j) {
+    char name[SECOND_SCREEN_ITEM_NAME_LEN];
+    Put(j, "{\"names\":[");
+    for (unsigned i = 0; i < SECOND_SCREEN_PLACE_NAMES; ++i) {
+        if (!Port_SecondScreenState_PlaceName(i, name)) return false;
+        if (i) Put(j, ",");
         PutString(j, name);
     }
     Put(j, "]}");
@@ -243,12 +275,13 @@ static bool Flush(WgClient* c, uint64_t now) {
     return false;
 }
 
-static void Answer(WgClient* c, const char* status, const char* type, long length, const char* body) {
+static void AnswerCached(WgClient* c, const char* status, const char* type, const char* cache, long length,
+                         const char* body) {
     char head[256];
     int n = snprintf(head, sizeof(head),
-                     "HTTP/1.1 %s\r\nContent-Type: %s\r\nCache-Control: no-store\r\n"
+                     "HTTP/1.1 %s\r\nContent-Type: %s\r\nCache-Control: %s\r\n"
                      "X-Content-Type-Options: nosniff\r\nConnection: close\r\n",
-                     status, type);
+                     status, type, cache);
     if (length >= 0) n += snprintf(head + n, sizeof(head) - (unsigned)n, "Content-Length: %ld\r\n", length);
     n += snprintf(head + n, sizeof(head) - (unsigned)n, "\r\n");
     c->outUsed = c->outSent = 0;
@@ -257,8 +290,50 @@ static void Answer(WgClient* c, const char* status, const char* type, long lengt
     c->mode = WG_SENDING;
 }
 
+static void Answer(WgClient* c, const char* status, const char* type, long length, const char* body) {
+    AnswerCached(c, status, type, "no-store", length, body);
+}
+
 static void AnswerText(WgClient* c, const char* status, const char* text) {
     Answer(c, status, "text/plain; charset=utf-8", (long)strlen(text), text);
+}
+
+static void AnswerFile(WgClient* c, const char* name, const char* type) {
+    char path[48];
+    snprintf(path, sizeof(path), "romfs:/web/%s", name);
+    c->file = fopen(path, "rb");
+    if (!c->file) {
+        AnswerText(c, "500 Internal Server Error", "The file is missing.\n");
+        return;
+    }
+    fseek(c->file, 0, SEEK_END);
+    const long size = ftell(c->file);
+    fseek(c->file, 0, SEEK_SET);
+    Answer(c, "200 OK", type, size, NULL);
+}
+
+/* What comes from the ROM never changes: the page asks with the build and the ROM in the address (?v=), so the
+ * browser may keep the answer. */
+static const char kKeep[] = "private, max-age=2592000, immutable";
+
+/* /gfx/room/<area>/<room>, /gfx/tiles/<area>/<tile set>, /gfx/meta/<area>, /gfx/zones/<area>. False: no such graphics. */
+static bool AnswerGraphics(WgClient* c, const char* path) {
+    unsigned area = 0, index = 0;
+    WebGuideGfx what;
+    if (sscanf(path, "/gfx/room/%u/%u", &area, &index) == 2) what = WEB_GUIDE_ROOM_MAP;
+    else if (sscanf(path, "/gfx/tiles/%u/%u", &area, &index) == 2) what = WEB_GUIDE_TILE_SET;
+    else if (sscanf(path, "/gfx/meta/%u", &area) == 1) what = WEB_GUIDE_METATILES;
+    else if (sscanf(path, "/gfx/zones/%u", &area) == 1) what = WEB_GUIDE_ZONES;
+    else return false;
+    const unsigned count = WebGuideRom_Parts(what, area, index, c->parts);
+    if (count == 0) return false;
+    long bytes = 0;
+    for (unsigned i = 0; i < count; ++i) bytes += (long)(WG_PART_HEAD + c->parts[i].stored);
+    AnswerCached(c, "200 OK", "application/octet-stream", kKeep, bytes, NULL);
+    c->partCount = (uint8_t)count;
+    c->part = 0;
+    c->partSent = 0;
+    return true;
 }
 
 static void Route(WgClient* c) {
@@ -270,15 +345,16 @@ static void Route(WgClient* c) {
     const unsigned n = (unsigned)strcspn(c->in + 4, " ?\r\n");
     snprintf(path, sizeof(path), "%.*s", n < sizeof(path) ? (int)n : (int)sizeof(path) - 1, c->in + 4);
     if (!strcmp(path, "/")) {
-        c->file = fopen("romfs:/web/index.html", "rb");
-        if (!c->file) {
-            AnswerText(c, "500 Internal Server Error", "The page is missing.\n");
-            return;
-        }
-        fseek(c->file, 0, SEEK_END);
-        const long size = ftell(c->file);
-        fseek(c->file, 0, SEEK_SET);
-        Answer(c, "200 OK", "text/html; charset=utf-8", size, NULL);
+        AnswerFile(c, "index.html", "text/html; charset=utf-8");
+    } else if (!strcmp(path, "/places")) {
+        char name[24];
+        snprintf(name, sizeof(name), "places-%s.json", WebGuideRom_Region());
+        AnswerFile(c, name, "application/json");
+    } else if (!strcmp(path, "/icons")) {
+        AnswerCached(c, "200 OK", "application/octet-stream", kKeep, (long)WEB_GUIDE_ICONS * WG_ICON_BYTES, NULL);
+        c->icon = 0;
+        c->iconEnd = WEB_GUIDE_ICONS;
+    } else if (!strncmp(path, "/gfx/", 5) && AnswerGraphics(c, path)) {
     } else if (!strcmp(path, "/map")) {
         /* 240x160 RGB565, little endian. Only the picture the bottom screen's painter already made:
          * building it here would race with that thread. */
@@ -299,7 +375,26 @@ static void Route(WgClient* c) {
     }
 }
 
-/* Tops up a response's buffer from its file or the map. True while there is more. */
+/* As much of the graphics as fits: each piece's head, then its bytes straight from the ROM. */
+static void RefillParts(WgClient* c) {
+    while (c->part < c->partCount && c->outUsed < WG_OUT_SIZE) {
+        const WebGuidePart* part = &c->parts[c->part];
+        const uint32_t head[WG_PART_HEAD / 4] = { part->dest, part->size, part->stored, part->packed };
+        const bool inHead = c->partSent < WG_PART_HEAD;
+        const uint8_t* from = inHead ? (const uint8_t*)head + c->partSent : part->data + (c->partSent - WG_PART_HEAD);
+        uint32_t n = (inHead ? WG_PART_HEAD : WG_PART_HEAD + part->stored) - c->partSent;
+        if (n > WG_OUT_SIZE - c->outUsed) n = WG_OUT_SIZE - c->outUsed;
+        memcpy(c->out + c->outUsed, from, n);
+        c->outUsed += n;
+        c->partSent += n;
+        if (c->partSent == WG_PART_HEAD + part->stored) {
+            c->part++;
+            c->partSent = 0;
+        }
+    }
+}
+
+/* Tops up a response's buffer from its source. True while there is more. */
 static bool Refill(WgClient* c) {
     const unsigned room = Room(c);
     if (c->file) {
@@ -320,8 +415,16 @@ static bool Refill(WgClient* c) {
         }
         c->mapLeft -= n;
         if (c->mapLeft == 0) c->map = NULL;
+    } else if (c->part < c->partCount) {
+        RefillParts(c);
+    } else {
+        for (; c->icon < c->iconEnd && WG_OUT_SIZE - c->outUsed >= WG_ICON_BYTES; c->outUsed += WG_ICON_BYTES) {
+            uint16_t icon[WEB_GUIDE_ICON_SIZE * WEB_GUIDE_ICON_SIZE];
+            WebGuideRom_Icon(c->icon++, icon);
+            memcpy(c->out + c->outUsed, icon, WG_ICON_BYTES);
+        }
     }
-    return c->outSent < c->outUsed || c->file || c->map;
+    return c->outSent < c->outUsed || c->file || c->map || c->part < c->partCount || c->icon < c->iconEnd;
 }
 
 static void Events(WgClient* c, uint64_t now) {
@@ -335,6 +438,9 @@ static void Events(WgClient* c, uint64_t now) {
     if (c->names < SECOND_SCREEN_ITEM_NAMES && c->outSent >= c->outUsed) {
         Json j = { d->json, 0, sizeof(d->json), false };
         if (BuildNames(&j, c->names) && QueueEvent(c, "names", j.p, j.n)) c->names += WG_NAMES;
+    } else if (!c->placed && c->outSent >= c->outUsed) {
+        Json j = { d->json, 0, sizeof(d->json), false };
+        if (BuildPlaceNames(&j)) c->placed = QueueEvent(c, "places", j.p, j.n);
     }
     if (!c->hasState || now - c->stateAt >= WG_STATE_MS) {
         Json j = { d->json, 0, sizeof(d->json), false };
@@ -441,6 +547,8 @@ static bool Accept(uint64_t now) {
         WgClient* c = &sData->clients[i];
         if (c->mode != WG_FREE) continue;
         if (fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK) != 0) break;
+        const int sendBuffer = 32 * 1024; /* the system's own is small: each 4 KB waited for the browser's answer */
+        setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &sendBuffer, sizeof(sendBuffer));
         c->fd = fd;
         c->mode = WG_READING;
         c->since = now;
