@@ -30,6 +30,21 @@ int main(void) {
     Port_Text_SetLanguage(-1);
     CHECK(Port_Text_GetLanguage() == PORT_TEXT_EN);
 
+    /* A Russian ROM turns English, and only English, into Russian. */
+    Port_Text_SetRussianRom(1);
+    Port_Text_SetLanguage(1);
+    CHECK(Port_Text_GetLanguage() == PORT_TEXT_RU);
+    Port_Text_SetLanguage(2);
+    CHECK(Port_Text_GetLanguage() == PORT_TEXT_FR);
+    Port_Text_SetRussianRom(0);
+    {
+        const char* ru = "\xD0\x90\xD1\x8F\xD0\x81\xD1\x91"; /* A, ya, YO, yo */
+        CHECK(Port_Text_Utf8Next(&ru) == 0x80);
+        CHECK(Port_Text_Utf8Next(&ru) == 0x9F);
+        CHECK(Port_Text_Utf8Next(&ru) == 0xA0);
+        CHECK(Port_Text_Utf8Next(&ru) == 0xA0);
+    }
+
     /* English and unknown strings come back untouched (same pointer). */
     const char* unknown = "NOT IN THE TABLE";
     Port_Text_SetLanguage(4);

@@ -10,6 +10,7 @@
 #ifdef PC_PORT
 #include <stdio.h>
 #include "../port/port_tts.h"
+#include "../port/port_text_i18n.h"
 #endif
 
 #define MESSAGE_ADVANCE_KEYS (A_BUTTON | B_BUTTON | DPAD_ANY | R_BUTTON)
@@ -198,6 +199,50 @@ void Port_TTS_SpeakTextIndex(u32 textIndex) {
     Port_TTS_Speak(buf, &opts);
 }
 
+/* The place names of the Russian fan translation of the USA ROM use the banner font's codes: capitals from 0xBE
+ * (without the hard sign, yeru and soft sign; 'A' itself is 0xBA), small letters from 0xDC. */
+static u32 RussianBannerCodePoint(u8 c) {
+    static const u16 kCapitals[30] = {
+        0x410, 0x411, 0x412, 0x413, 0x414, 0x415, 0x401, 0x416, 0x417, 0x418, 0x419, 0x41A, 0x41B, 0x41C, 0x41D,
+        0x41E, 0x41F, 0x420, 0x421, 0x422, 0x423, 0x424, 0x425, 0x426, 0x427, 0x428, 0x429, 0x42D, 0x42E, 0x42F,
+    };
+    if (c == 0xBA)
+        return 0x410;
+    if (c >= 0xBE && c < 0xBE + 30)
+        return kCapitals[c - 0xBE];
+    if (c >= 0xDC && c <= 0xFC) {
+        u32 n = c - 0xDC;
+        return n == 6 ? 0x451 : 0x430 + n - (n > 6);
+    }
+    return 0;
+}
+
+/* The USA ROM has no accented letter in its first place name, so a name mostly above 0xB0 is the Russian one. */
+int Port_GameText_IsRussian(void) {
+    extern u32* gTranslations[];
+    Token tok;
+    int letters = 0, high = 0;
+
+    if (gTranslations[0] == NULL && gTranslations[1] == NULL)
+        return -1; /* the ROM is not loaded yet */
+    if (!REGION_IS_USA)
+        return 0;
+    MemClear(&tok, sizeof(tok));
+    sub_0805EEB4(&tok, TEXT_INDEX(TEXT_WINDCRESTS, 0x0b));
+    tok._c = (void*)&gUnk_08107BE0;
+    for (int i = 0; i < 64; i++) {
+        u32 chr = GetCharacter(&tok);
+        if (chr == 0)
+            break;
+        if ((chr >> 8) != 1 || (chr & 0xff) <= 0x20)
+            continue;
+        letters++;
+        if ((chr & 0xff) >= 0xB0)
+            high++;
+    }
+    return letters >= 3 && high * 2 > letters;
+}
+
 /* A text index as one UTF-8 line in the language of the save, for the port's own UI (the bottom screen's
  * place names). Newlines become spaces, control codes are skipped, the game's Latin-1 accents become UTF-8.
  * Returns the length written (0 when the text is empty); `out` is always terminated. Game thread only. */
@@ -225,7 +270,11 @@ u32 Port_GameText_ToUtf8(u32 textIndex, char* out, u32 cap) {
         if ((chr >> 8) != 1)
             continue;
         u8 c = (u8)(chr & 0xff);
-        if (c >= 0x20 && c < 0x7F) {
+        u32 cyrillic = Port_Text_IsRussianRom() ? RussianBannerCodePoint(c) : 0;
+        if (cyrillic != 0) {
+            out[pos++] = (char)(0xC0 | (cyrillic >> 6));
+            out[pos++] = (char)(0x80 | (cyrillic & 0x3F));
+        } else if (c >= 0x20 && c < 0x7F) {
             out[pos++] = (char)c;
         } else if (c >= 0xA0) {
             out[pos++] = (char)(0xC0 | (c >> 6));

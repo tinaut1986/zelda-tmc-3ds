@@ -22,6 +22,7 @@ PortTextLanguage BootText_Language(void) {
         case CFG_LANGUAGE_DE: return PORT_TEXT_DE;
         case CFG_LANGUAGE_ES: return PORT_TEXT_ES;
         case CFG_LANGUAGE_IT: return PORT_TEXT_IT;
+        case CFG_LANGUAGE_RU: return PORT_TEXT_RU;
         default: return PORT_TEXT_EN;
     }
 }
@@ -53,7 +54,7 @@ static void DrawText(uint16_t* fb, int y, const char* text, uint16_t color) {
         for (int gy = 0; glyph && gy < kUiGlyphH; ++gy)
             for (int gx = 0; gx < kUiGlyphW; ++gx)
                 if (glyph[gy] & (0x10u >> gx)) PutPixel(fb, x + gx, y + gy, color);
-        const uint8_t* mark = c >= 0xC0 ? UiFont_Mark(c) : NULL;
+        const uint8_t* mark = c >= 0x80 ? UiFont_Mark(c) : NULL;
         for (int gy = 0; mark && gy < 2; ++gy)
             for (int gx = 0; gx < kUiGlyphW; ++gx)
                 if (mark[gy] & (0x10u >> gx)) PutPixel(fb, x + gx, y - kUiMarkRise + gy, color);

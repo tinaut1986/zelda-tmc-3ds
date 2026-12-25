@@ -12,6 +12,7 @@ typedef enum {
     PORT_TEXT_DE,
     PORT_TEXT_ES,
     PORT_TEXT_IT,
+    PORT_TEXT_RU, /* a USA ROM with a Russian fan translation */
     PORT_TEXT_COUNT
 } PortTextLanguage;
 
@@ -23,6 +24,10 @@ extern "C" {
  * include/main.h, not the EU save slot). Unknown values select English. */
 void Port_Text_SetLanguage(int publicLanguage);
 PortTextLanguage Port_Text_GetLanguage(void);
+
+/* A Russian fan translation sits in the USA ROM's English slot: when set, English selects Russian. */
+void Port_Text_SetRussianRom(int russian);
+int Port_Text_IsRussianRom(void);
 
 /* Translate an English UI string, keyed by its exact (upper-case) literal.
  * Strings with no entry are returned unchanged, so call sites keep the
@@ -41,7 +46,9 @@ const char* Port_Text_EntryAt(int index, PortTextLanguage lang);
 /* Decode one UTF-8 code point from *p (advancing it) and return the game's
  * character code for it: the game's text charmap is Latin-1 for the
  * accented range (0xE9 = é, 0xC9 = É, 0xA1 = ¡, 0xBF = ¿). Anything
- * outside Latin-1 or malformed returns '?'. Never reads past the NUL. */
+ * outside Latin-1, but Cyrillic (upper and lower case alike, on codes Latin-1
+ * leaves to controls: 0x80..0x9F = А..Я, 0xA0 = Ё), or malformed returns '?'. Never reads past the NUL. */
+enum { PORT_TEXT_CYRILLIC_FIRST = 0x80, PORT_TEXT_CYRILLIC_YO = 0xA0 };
 uint8_t Port_Text_Utf8Next(const char** p);
 
 /* ASCII letter an accented Latin-1 code reduces to (é -> e, Ñ -> N), or 0

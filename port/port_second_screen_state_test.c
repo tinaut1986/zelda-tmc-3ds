@@ -30,6 +30,7 @@ RoomTransition gRoomTransition;
 const OverworldLocation gOverworldLocations[] = {{0xFF,0xFF,0xFF,0xFF,99,0}};
 const OverworldLocation* GetOverworldLocation(u32 x, u32 y) { (void)x; (void)y; return NULL; }
 u32 Port_GameText_ToUtf8(u32 textIndex, char* out, u32 cap) { (void)textIndex; if (cap) out[0] = 0; return 0; }
+int Port_GameText_IsRussian(void) { return 0; }
 int main(void) {
     SecondScreenSnapshot original, next;
     gMain.task = TASK_GAME; gMain.substate = GAMEMAIN_UPDATE;

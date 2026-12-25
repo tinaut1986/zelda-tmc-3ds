@@ -134,7 +134,7 @@ static int32_t CText(const SSurf* s, int32_t x, int32_t y, uint32_t color, const
                 }
             }
         }
-        const uint8_t* mark = c >= 0xC0 ? UiFont_Mark(c) : NULL;
+        const uint8_t* mark = c >= 0x80 ? UiFont_Mark(c) : NULL;
         if (mark) {
             for (int32_t gy = 0; gy < 2; gy++) {
                 for (int32_t gx = 0; gx < kUiGlyphW; gx++) {
@@ -922,7 +922,7 @@ static void Compact_PaintColours(const SSurf* s, TargetList* tl, int popupOpen) 
 
 /* ---- toast: one line over the bottom of the content for ~2 s ---- */
 
-static char sToast[48];
+static char sToast[96]; /* UTF-8: two bytes a Cyrillic letter */
 static uint32_t sToastUntil;
 static uint32_t sCompactTick; /* the tick of the frame being painted (PaintInto) */
 
@@ -2210,7 +2210,7 @@ static int32_t CTextRaw(const SSurf* s, int32_t x, int32_t y, uint32_t color, co
         for (int32_t gy = 0; g && gy < kUiGlyphH; gy++)
             for (int32_t gx = 0; gx < kUiGlyphW; gx++)
                 if (g[gy] & (0x10u >> gx)) FillRect(s, cx + gx, y + gy, cx + gx + 1, y + gy + 1, color);
-        const uint8_t* mark = c >= 0xC0 ? UiFont_Mark(c) : NULL;
+        const uint8_t* mark = c >= 0x80 ? UiFont_Mark(c) : NULL;
         for (int32_t gy = 0; mark && gy < 2; gy++)
             for (int32_t gx = 0; gx < kUiGlyphW; gx++)
                 if (mark[gy] & (0x10u >> gx))

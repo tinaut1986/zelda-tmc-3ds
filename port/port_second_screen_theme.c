@@ -1984,6 +1984,15 @@ static int GlyphHasInk(const u8* glyph, size_t bytes) {
  * are dropped (returns 0 = draw nothing). Plain ASCII is untouched. */
 static u8 NextGlyphCode(const char** p, const u8* bank, size_t cellBytes) {
     u8 code = Port_Text_Utf8Next(p);
+    if (code >= PORT_TEXT_CYRILLIC_FIRST && code <= PORT_TEXT_CYRILLIC_YO) {
+        /* The Russian ROM's banner font: capitals from 0xBE without the hard sign, yeru and soft sign (their
+         * small letters stand in). The small font is only used for numbers. */
+        static const u8 kBanner[33] = {
+            0xBA, 0xBF, 0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF,
+            0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xF7, 0xF8, 0xF9, 0xD9, 0xDA, 0xDB, 0xC4,
+        };
+        return cellBytes == 128 && Port_Text_IsRussianRom() ? kBanner[code - PORT_TEXT_CYRILLIC_FIRST] : 0;
+    }
     if (code >= 0xA0 && !GlyphHasInk(bank + (size_t)code * cellBytes, cellBytes)) {
         return (u8)Port_Text_BaseLetter(code);
     }
