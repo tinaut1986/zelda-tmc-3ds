@@ -19,7 +19,11 @@ change (what goes where: the table in `CLAUDE.md`).
 Only what no other place records. Bugs: the open GitHub issues. Tasks: the unticked
 boxes below. History: `git log` and the decisions log.
 
-**Release line:** `release/v0.4.13` (renamed from `release/v0.4.12` right after the `v0.4.12` tag; the old remote branch deleted). Published:
+**Release line:** `release/v0.5.1` (renamed from `release/v0.5.0` right after the `v0.5.0` tag; that one was `release/v0.4.13` until the
+owner asked for the minor bump; the old remote branch deleted). Published:
+**`v0.5.0`** (2026-12-25, **stable**, straight to stable at the owner's request: `release/v0.5.0` merged `--no-ff` into `main`
+and tagged there; the web guide (P2.11), with the map, the dungeons and interiors from inside and six languages;
+`docs/release-notes/v0.5.0.md`),
 **`v0.4.12`** (2026-12-25, **stable**, straight to stable at the owner's request: `release/v0.4.12` merged `--no-ff` into `main`
 and tagged there; rogazrok's Russian UI and map place names for the Russian fan-translated USA ROM (#62), checked on the 2DS;
 `docs/release-notes/v0.4.12.md`),
@@ -69,7 +73,7 @@ Link's house; P4.9 stays open for the rest). Their history is in `git log` and t
 
 | Branch | State |
 |---|---|
-| `feat/web-guide-dungeons` _(open, on the 2DS since 2026-12-25)_ | P2.11: the web guide in sections (map, dungeons, indoors, inventory): every dungeon floor and some 200 caves and houses from inside, what is taken and missing in them, bosses, mini-bosses, rooms visited and completed dungeons, in the five languages of the European ROM and in Russian (seen in Azahar with the Russian ROM). Waits for the owner's check. Not seen with a real save: the bosses after Deepwood Shrine's and the ending. |
+| `feat/web-guide-dungeons` _(merged into release/v0.5.0 2026-12-25, at the owner's request)_ | P2.11: the web guide in sections (map, dungeons, indoors, inventory): every dungeon floor and some 200 caves and houses from inside, what is taken and missing in them, bosses, mini-bosses, rooms visited and completed dungeons, in the five languages of the European ROM and in Russian (seen in Azahar with the Russian ROM). Not seen with a real save: the bosses after Deepwood Shrine's and the ending. |
 | `feat/web-guide` _(merged into release/v0.4.13 2026-12-25, at the owner's request after using it from a phone with the 2DS)_ | P2.11: OPTIONS -> SYSTEM -> WEB GUIDE serves a page with all of Hyrule in the game's graphics, what is missing marked on it and listed, Link's position and the items (`docs/web-guide.md`, with the 2DS measurements). Still to see: the marks with an advanced save (none has more than one heart piece), a USA ROM, the map's buttons cut off at the left on the owner's phone in landscape. |
 | `feat/turbo-button` _(open, PR #57; built `v0.4.8-dev.5.4+05e721a`, CI green)_ | OPTIONS -> GAME -> TURBO BUTTON (OFF/X/Y, `turbo_button`) and TURBO MODE (HOLD/TOGGLE, `turbo_mode`): hold the button to fast-forward at X2..X5 or latch it with TOGGLE, on both models, C-stick still works; the button is not an item button while assigned and shows a turbo mark. To see: X and Y held and toggled in play and in the pause menu, the GAME group, the bottom sidebar cell and ITEMS marks, an old `tmc3ds.ini` loading as OFF/HOLD. |
 | `feat/pause-wide-view` _(merged into release/v0.4.6 2026-10-25, at the owner's request; seen in Azahar, not on the console)_ | The pause menu at 400x240 (GPU renderer): L and R whole when pressed, the title banner closed on the left, the background made by the game from its own BG3. Still to see on the New 3DS: the three pages, the map page, the save prompt, 3D, the Old 3DS. It raised the linker pins to 0x644000/0x64C000. |

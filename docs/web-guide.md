@@ -1,4 +1,4 @@
-# Web guide (prototype)
+# Web guide
 
 OPTIONS -> SYSTEM -> WEB GUIDE (`web_guide=0|1` in `tmc3ds.ini`, off by default). While it is on the cell shows
 an address such as `192.168.1.50:8080`; a browser on the same network that opens it sees the game in progress: all of
