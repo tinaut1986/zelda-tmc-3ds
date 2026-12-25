@@ -199,9 +199,6 @@ void Port_TTS_SpeakTextIndex(u32 textIndex) {
     Port_TTS_Speak(buf, &opts);
 }
 
-/* A text index as one UTF-8 line in the language of the save, for the port's own UI (the bottom screen's
- * place names). Newlines become spaces, control codes are skipped, the game's Latin-1 accents become UTF-8.
- * Returns the length written (0 when the text is empty); `out` is always terminated. Game thread only. */
 /* The place names of the Russian fan translation of the USA ROM use the banner font's codes: capitals from 0xBE
  * (without the hard sign, yeru and soft sign; 'A' itself is 0xBA), small letters from 0xDC. */
 static u32 RussianBannerCodePoint(u8 c) {
@@ -246,6 +243,9 @@ int Port_GameText_IsRussian(void) {
     return letters >= 3 && high * 2 > letters;
 }
 
+/* A text index as one UTF-8 line in the language of the save, for the port's own UI (the bottom screen's
+ * place names). Newlines become spaces, control codes are skipped, the game's Latin-1 accents become UTF-8.
+ * Returns the length written (0 when the text is empty); `out` is always terminated. Game thread only. */
 u32 Port_GameText_ToUtf8(u32 textIndex, char* out, u32 cap) {
     Token tok;
     u32 pos = 0;
