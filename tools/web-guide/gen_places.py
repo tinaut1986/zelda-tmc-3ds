@@ -491,6 +491,19 @@ def on_the_map_room(key, rects):
     return on_the_map(key[0], rects) and key[1] == 0
 
 
+def hiding_trees(game, banks, meta):
+    """[area, room, x, y, flag set once it is gone] of the trees over a Minish hole, objects the room's map lacks."""
+    for area, room, lists in game.rooms():
+        for i, q in enumerate(lists):
+            if q is None or 3 <= i <= 7:  # chests and functions
+                continue
+            while q + 16 <= len(game.data) and 1 <= game.data[q] & 15 <= 9:
+                kind, _, ident, _, _, _, _, _, x, y, _, flag = struct.unpack_from("<8B4H", game.data, q)
+                if kind & 15 == 6 and ident == TREE_OBJECT:
+                    yield [area, room, x, y, banks[game.data[meta + 4 * area + 2]] + flag]
+                q += 16
+
+
 def places(game):
     rects = game.headers()
     world, reached = entrances(game, rects)
@@ -552,7 +565,7 @@ def places(game):
     # The name the game shows on entering each area, as a number (enterRoomTextboxManager.c).
     names = [game.data[meta + 4 * area + 1] for area in range(max(a for a, _ in rects) + 1)]
     return {"names": names, "world": outdoors, "rooms": rooms, "places": found, "dungeons": dungeons,
-            "interiors": interiors}
+            "interiors": interiors, "trees": list(hiding_trees(game, banks, meta))}
 
 
 def check(path, tool, tmp):
@@ -577,7 +590,9 @@ def check(path, tool, tmp):
 
 ITEMS = enum("include/item_ids.h", "ITEM_HEART_PIECE")
 AREA_IDS = enum("include/area.h", "AREA_MINISH_WOODS")
-HEART_CONTAINER_OBJECT = enum("include/object.h", "OBJECT_ON_PILLAR")["HEART_CONTAINER"]
+OBJECTS = enum("include/object.h", "OBJECT_ON_PILLAR")
+HEART_CONTAINER_OBJECT = OBJECTS["HEART_CONTAINER"]
+TREE_OBJECT = OBJECTS["TREE_HIDING_PORTAL"]
 OVERWORLD = {AREA_IDS["AREA_" + n] for n in ("MINISH_WOODS", "HYRULE_TOWN", "HYRULE_FIELD", "CASTOR_WILDS", "RUINS",
              "MT_CRENEL", "CASTLE_GARDEN", "CLOUD_TOPS", "ROYAL_VALLEY", "VEIL_FALLS", "LAKE_HYLIA", "VEIL_FALLS_TOP")}
 GREGAL = (AREA_IDS["AREA_WIND_TRIBE_TOWER"], 1)
