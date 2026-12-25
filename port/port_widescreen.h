@@ -106,7 +106,7 @@ int Port_TextBox_DrawnWindow(int* x, int* y, int* width, int* height);
  * {left, right} per line (out: height * 2) for a view past 240x160 when the
  * HBlank DMA feeding WIN0 this frame is a noted circle, and says which kind:
  * MASK (the iris and the portal: everything inside, the backdrop outside) or
- * WINDOW (a dark room's light: the game's WININ/WINOUT apply). */
+ * WINDOW (a dark room's light, an element's triangle: the game's WININ/WINOUT apply). */
 enum { PORT_WS_WIN0_NONE = 0, PORT_WS_WIN0_MASK = 1, PORT_WS_WIN0_WINDOW = 2 };
 void Port_Widescreen_ForgetIris(const void* table);
 void Port_Widescreen_NoteIris(void);
@@ -114,6 +114,9 @@ void Port_Widescreen_NoteWindowCircle(int x, int y, int radius);
 /* A dark room's light around Link (src/manager/lightManager.c): centre in view
  * pixels, radius in pixels, drawn unscaled. */
 void Port_Widescreen_NoteLightCircle(int x, int y, int radius);
+/* The spinning triangle around Link when he gets an element (src/object/whiteTriangleEffect.c):
+ * centre in view pixels, centre to vertex in pixels, angle 0..255. Drawn unscaled (WINDOW). */
+void Port_Widescreen_NoteWindowTriangle(int x, int y, int radius, unsigned angle);
 /* The Minish portal's falling cutscene drawn at 400x240 (port_linked_stubs.c). Wide: the game
  * produces it this tick; ViewLive: the published frame is it; Strips: the picture's top-left
  * on screen and which picture it is (0 tree stump, 1 rock, 2 and 3 the other two; the index
