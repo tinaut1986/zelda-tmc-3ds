@@ -26,6 +26,7 @@
 #include "debug_switches_3ds.h"
 #endif
 #include "ftp_server_3ds.h"
+#include "web_guide_3ds.h"
 #include "retro_ach.h"
 
 #define APP_DIR TMC3DS_APP_DIR
@@ -192,6 +193,8 @@ int main(int argc, char** argv) {
     /* Production builds too: the install-only server (dev-ftp.txt). */
     if (FtpServer_Running()) FtpServer_Stop();
     EXIT_STEP("ftp stopped");
+    WebGuide_Shutdown();
+    EXIT_STEP("web guide stopped");
     Updater_Shutdown();
     EXIT_STEP("updater stopped");
     RetroAch_Shutdown();

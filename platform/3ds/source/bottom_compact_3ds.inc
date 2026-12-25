@@ -569,6 +569,14 @@ enum {
 };
 static float sOptScroll;
 
+/* The WEB GUIDE cell shows the address once the server is up, a moment after the tap. */
+static char sWebGuidePainted[32];
+static int Compact_WebGuideNeedsPaint(void) {
+    char now[32];
+    WebGuide_Address(now, sizeof(now));
+    return strcmp(now, sWebGuidePainted) != 0;
+}
+
 static void Compact_PaintOptions(const SSurf* s, TargetList* tl) {
     const int32_t top = CcContentTop(), bottom = CcContentBottom(s->h);
     FillRect(s, 0, top, s->w, bottom, CC_BG);
@@ -642,6 +650,8 @@ static void Compact_PaintOptions(const SSurf* s, TargetList* tl) {
         CCell(t, tl, x, y, w, CC_CELL_H, "UPDATES", value, st.state == UPDATE_AVAILABLE ? CC_WARN : CC_TEXT,
               SS_ACT_SETTINGS_PAGE, SS_SETTINGS_UPDATE);
     }
+    CSettingCellAt(t, tl, y, 2, 2, "WEB GUIDE", SS_SET_WEB_GUIDE);
+    WebGuide_Address(sWebGuidePainted, sizeof(sWebGuidePainted));
     y += OPT_ROW_H;
 
     /* Footer: who we are and what we are built on. */

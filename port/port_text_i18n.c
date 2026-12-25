@@ -176,6 +176,7 @@ static const char* const kEntries[][PORT_TEXT_COUNT] = {
     { "VIEW", "VUE", "ANSICHT", "VISTA", "VISTA", "ВИД" },
     { "STYLE", "STYLE", "STIL", "ESTILO", "STILE", "СТИЛЬ" },
     { "VOLUME", "VOLUME", "LAUTSTÄRKE", "VOLUMEN", "VOLUME", "ГРОМКОСТЬ" },
+    { "WEB GUIDE", "GUIDE WEB", "WEB-GUIDE", "GUÍA WEB", "GUIDA WEB", "ВЕБ-ГИД" },
     { "HOLD TEXT", "TEXTE VITE", "TEXT HALTEN", "TEXTO VELOZ", "TIENI TESTO", "БЫСТР.ТЕКСТ" },
     { "MAP FOLLOW", "SUIVI CARTE", "KARTE FOLGT", "SEGUIR MAPA", "SEGUI MAPPA", "КАРТА СЛЕД." },
     { "CREST PINS", "REPÈRES", "MARKEN", "MARCAS", "SEGNALI", "МЕТКИ" },

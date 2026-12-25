@@ -176,6 +176,8 @@ add_executable(tmc-3ds
     source/title_rays_3ds.c
     source/net_3ds.c
     source/ftp_server_3ds.c
+    source/web_guide_3ds.c
+    source/web_guide_rom_3ds.c
     source/debug_link_3ds.c
     source/save_state_3ds.c
     source/retro_ach.c
@@ -242,6 +244,8 @@ set_source_files_properties(
 # Neither is hot (a few calls a frame): built for size, so the read-only segment stays
 # under its pin (3dsx.ld).
 set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/source/retro_ach.c" PROPERTIES COMPILE_OPTIONS "-Os")
+set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/source/web_guide_3ds.c"
+    "${CMAKE_CURRENT_LIST_DIR}/source/web_guide_rom_3ds.c" PROPERTIES COMPILE_OPTIONS "-Os")
 set_source_files_properties(
     "${TMC_ROOT}/port/port_m4a_backend.cpp"
     # The mixdown was carved out of port_m4a_backend.cpp, so it must keep that
@@ -297,6 +301,12 @@ configure_file(
     "${TMC_ROMFS}/splash.rgb565"
     COPYONLY
 )
+# The WEB GUIDE's page and lists of places (web_guide_3ds.c; the lists: tools/web-guide/gen_places.py), read from
+# here each time a browser asks for them.
+file(MAKE_DIRECTORY "${TMC_ROMFS}/web")
+foreach(file index.html places-usa.json places-eu.json)
+    configure_file("${CMAKE_CURRENT_LIST_DIR}/romfs/web/${file}" "${TMC_ROMFS}/web/${file}" COPYONLY)
+endforeach()
 # Extensions of scenes the GBA drew at 240x160, for Full View (docs/wide-scene-extension.md):
 # made by tools/scene-extend/to_console.py from platform/3ds/assets/wide-scenes/.
 file(MAKE_DIRECTORY "${TMC_ROMFS}/wide-scenes")

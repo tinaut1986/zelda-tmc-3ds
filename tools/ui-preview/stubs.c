@@ -227,6 +227,10 @@ bool DebugSwitch_IsDefault(int id) { static const int d[10] = { 1, 0, 0, 0, 1, -
 void PortPpuGpu3DS_GetStats(PortPpuGpu3DSStats* st) { memset(st, 0, sizeof(*st)); st->initialized = true; st->parityChecks = 2; }
 void PortPpuGpu3DS_RequestParityCheck(void) {}
 bool FtpServer_Running(void) { return true; }
+static bool sWebGuide;
+bool Port_Config_GetWebGuide(void) { return sWebGuide; }
+void Port_Config_ToggleWebGuide(void) { sWebGuide = !sWebGuide; }
+bool WebGuide_Address(char* out, unsigned cap) { snprintf(out, cap, sWebGuide ? "192.168.1.50:8080" : "OFF"); return sWebGuide; }
 void FtpServer_Address(char* out, unsigned cap) { snprintf(out, cap, "192.168.1.50:5000"); }
 void FtpServer_Stats(unsigned* a, unsigned* b, bool* c) { *a = 3; *b = 1; *c = false; }
 bool FtpServer_Start(void) { return true; }

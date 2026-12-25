@@ -69,6 +69,7 @@ Link's house; P4.9 stays open for the rest). Their history is in `git log` and t
 
 | Branch | State |
 |---|---|
+| `feat/web-guide` _(merged into release/v0.4.13 2026-12-25, at the owner's request after using it from a phone with the 2DS)_ | P2.11: OPTIONS -> SYSTEM -> WEB GUIDE serves a page with all of Hyrule in the game's graphics, what is missing marked on it and listed, Link's position and the items (`docs/web-guide.md`, with the 2DS measurements). Still to see: the marks with an advanced save (none has more than one heart piece), a USA ROM, the map's buttons cut off at the left on the owner's phone in landscape. |
 | `feat/turbo-button` _(open, PR #57; built `v0.4.8-dev.5.4+05e721a`, CI green)_ | OPTIONS -> GAME -> TURBO BUTTON (OFF/X/Y, `turbo_button`) and TURBO MODE (HOLD/TOGGLE, `turbo_mode`): hold the button to fast-forward at X2..X5 or latch it with TOGGLE, on both models, C-stick still works; the button is not an item button while assigned and shows a turbo mark. To see: X and Y held and toggled in play and in the pause menu, the GAME group, the bottom sidebar cell and ITEMS marks, an old `tmc3ds.ini` loading as OFF/HOLD. |
 | `feat/pause-wide-view` _(merged into release/v0.4.6 2026-10-25, at the owner's request; seen in Azahar, not on the console)_ | The pause menu at 400x240 (GPU renderer): L and R whole when pressed, the title banner closed on the left, the background made by the game from its own BG3. Still to see on the New 3DS: the three pages, the map page, the save prompt, 3D, the Old 3DS. It raised the linker pins to 0x644000/0x64C000. |
 | `feat/minish-path-leaves` _(merged into release/v0.4.6 2026-10-25, at the owner's request before a console check)_ | Gemini's leaves and the derived shadows beside the Minish Paths' grass corridor (area 0x11), WIDE + AI. Still to see on the New 3DS: the corridor centred, the strips moving with their layers, nothing in the other 0x11 rooms. Its ground's sides are the corridor's edge brown (`feat/minish-path-ground-fill`, merged the same day, seen in Azahar). |
@@ -463,6 +464,13 @@ All of these exist only when `TMC3DS_DEBUG_TOOLS=1`; documented in
   press; the New 3DS C-stick stays hold-based.
   *Done when:* the owner holds X and Y on the console, the game speeds up and returns, and nothing
   is fired or assigned on that button.
+- [ ] **P2.11** Web guide served by the console (owner's request, 2026-12-25).
+  *Spec:* a page on the local network, opened from a PC, showing the game in progress. First part (prototype): the
+  position on the map and the items owned, with its cost measured on the Old 3DS. Second part (owner, 2026-12-25: "like
+  Zelda Notes"): the game's graphics instead of text, every heart and item missing marked on the map, each kind shown or
+  hidden, and a list that goes to the spot of what is clicked. Later: main and side quests, kinstone fusions. Off by
+  default, read only.
+  *Done when:* the owner has used it while playing on the 2DS without noticing it in the game, and decides on the later parts.
 
 ## Phase 3: performance (60 fps, New 3DS and Old 3DS, no 3D)
 
@@ -1611,3 +1619,9 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   button's press edge (`sDown`) and dropped when the setting or the assigned button changes, so a value edited in OPTIONS
   never leaves a stale turbo running. HOLD keeps the previous behaviour. The C-stick is untouched and stays hold-based in
   both modes.
+- **2026-12-25** Web guide (P2.11): the console serves a page and pushes small events, the browser draws; no polling, no
+  screenshots. The game thread does no work for it (it reuses the bottom screen's snapshot) and the 1 MB socket buffer is the
+  updater's. The linker pins went up to 0x658000/0x660000 (read-only data had outgrown them); format 2 states still load.
+- **2026-12-25** Web guide graphics (P2.11): the console sends the ROM's own compressed pieces and the browser unpacks and
+  draws them, so nothing from the game ships and the console does no extra work. The list of places is generated from the
+  decompilation (`tools/web-guide/gen_places.py`) and ships as positions, flags and ids only.
