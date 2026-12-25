@@ -56,6 +56,9 @@
 #include "port_second_screen_quest.h"
 #include "port_second_screen_render.h"
 #include "port_second_screen_state.h"
+#ifdef TMC_3DS
+#include "web_guide_3ds.h"
+#endif
 #include "port_second_screen_theme.h"
 #include "port_second_screen_worldmap.h"
 #include "port_text_i18n.h"
@@ -231,6 +234,7 @@ enum {
     SS_SET_GBA_GRID,      /* gba_grid: OFF / LOW / MED / HIGH (gba_look_3ds.h) */
     SS_SET_GBA_FRAME,     /* gba_frame: the console's body around a 240x160 / 360x240 picture */
     SS_SET_NEIGHBOURS,    /* neighbour_rooms: OFF / ON */
+    SS_SET_WEB_GUIDE,     /* web_guide: OFF / ON (shows its address, web_guide_3ds.h) */
     SS_SET_STEREO_WORLD,  /* stereo_world_on: OFF / ON (the world's depth while playing, 3D slider up) */
     SS_SET_COLOUR_MODE,       /* colour_mode: OFF / GBA / CUSTOM / VIVID */
     SS_SET_COLOUR_BRIGHTNESS, /* colour_brightness: -50..+50, one point per step */
@@ -2408,7 +2412,7 @@ static const char* const kSettingLabels[SS_SET_COUNT] = {
     "RANDOMIZER",       "PANEL BACKDROP",     "SWAP SCREENS",
 #ifdef TMC_3DS
     "ASPECT RATIO",     "DISPLAY STYLE",    "FRAMES",
-    "GBA GRID",         "FRAME",         "NEIGHBOURS",      "3D WORLD",
+    "GBA GRID",         "FRAME",         "NEIGHBOURS",      "WEB GUIDE",       "3D WORLD",
     "MODE",             "BRIGHTNESS",    "CONTRAST",        "SATURATION",      "GAMMA",
     "SHADOWS",          "MIDTONES",
 #endif
@@ -2760,6 +2764,11 @@ static int GetSettingState(int row, char* out, int outCap) {
         case SS_SET_NEIGHBOURS:
             snprintf(out, (size_t)outCap, "%s", Port_Text_Tr(Port_Config_GetNeighbourRoomsName()));
             return Port_Config_GetNeighbourRooms() != 0;
+        case SS_SET_WEB_GUIDE: {
+            const bool serving = WebGuide_Address(out, (unsigned)outCap);
+            if (!serving) snprintf(out, (size_t)outCap, "%s", Port_Text_Tr(Port_Config_GetWebGuide() && !strcmp(out, "OFF") ? "ON" : out));
+            return serving;
+        }
         case SS_SET_STEREO_WORLD:
             snprintf(out, (size_t)outCap, "%s", Port_Text_Tr(Port_Config_GetStereoWorldName()));
             return Port_Config_GetStereoWorld() != 0;
@@ -4456,6 +4465,9 @@ static void DispatchTap(int x, int y, int longPress) {
                     break;
                 case SS_SET_DISPLAY_STYLE:
                     Port_Config_Cycle3DSDisplayStyle();
+                    break;
+                case SS_SET_WEB_GUIDE:
+                    Port_Config_ToggleWebGuide();
                     break;
                 case SS_SET_GBA_GRID:
                     Port_Config_CycleGbaGrid();

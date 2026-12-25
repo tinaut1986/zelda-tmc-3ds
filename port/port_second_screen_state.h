@@ -36,6 +36,9 @@ extern "C" {
 /* sizeof(gSave.flags) (include/save.h): every local and global flag bank. */
 #define SECOND_SCREEN_SAVE_FLAG_BYTES 0x200
 
+/* sizeof(gSave.inventory): two bits per item id. */
+#define SECOND_SCREEN_INVENTORY_BYTES 34
+
 typedef struct {
     uint16_t x, y; /* room origin within the area, pixels (RoomResInfo.map_x/y) */
     uint16_t w, h; /* room size, pixels; w==0 or h==0 -> slot unused */
@@ -87,6 +90,12 @@ typedef struct {
     /* The game's own name of each map region (gOverworldLocations[].textIndex, the text the pause map shows
      * under its cursor), UTF-8 in the language of the save; empty until read. Only on the 3DS. */
     char regionNames[SECOND_SCREEN_REGION_COUNT][SECOND_SCREEN_REGION_NAME_LEN];
+    /* The name the game shows on entering the area ("Hyrule Town"), UTF-8 in the language of the save; empty
+     * where it has none. Only on the 3DS. */
+    char areaName[SECOND_SCREEN_REGION_NAME_LEN];
+    /* gSave.inventory verbatim: item n's value (0 none, 1 owned, 2 used up or replaced) is bits 2*(n&3) of
+     * byte n/4, as GetInventoryValue reads it. For the web guide (web_guide_3ds.c). */
+    uint8_t inventory[SECOND_SCREEN_INVENTORY_BYTES];
     /* Area identity: SECOND_SCREEN_AR_* bits plus the dungeon slot the
      * engine's own key/compass logic indexes with. */
     uint8_t areaFlags;  /* gArea.areaMetadata */
@@ -261,6 +270,13 @@ void Port_SecondScreenState_Publish(void);
  * published snapshot into `out`. Safe to call even before the first
  * Publish() — returns a zeroed snapshot in that case. */
 void Port_SecondScreenState_Read(SecondScreenSnapshot* out);
+
+/* The game's own names of the items (text category TEXT_ITEMS, one per item id) in the language of the save,
+ * UTF-8. The game thread reads one a tick after a start or a change of language: false until all are there.
+ * Any thread. Only on the 3DS. */
+#define SECOND_SCREEN_ITEM_NAMES 112
+#define SECOND_SCREEN_ITEM_NAME_LEN 64
+int Port_SecondScreenState_ItemName(uint32_t item, char out[SECOND_SCREEN_ITEM_NAME_LEN]);
 
 /* Called from the UI/JNI thread when the player taps an item on the second
  * screen. slot: 0 = A button, 1 = B button. Applied (and validated against

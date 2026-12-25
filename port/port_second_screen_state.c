@@ -24,6 +24,7 @@
 #include "item.h"
 #include "itemMetaData.h"
 #include "main.h"
+#include "message.h"
 #include "player.h"
 #include "room.h"
 #include "save.h"
@@ -42,6 +43,9 @@ extern const u8 gUnk_080C9044[];
 
 _Static_assert(sizeof(((SecondScreenSnapshot*)0)->saveFlags) == sizeof(gSave.flags),
                "SECOND_SCREEN_SAVE_FLAG_BYTES must match gSave.flags");
+
+_Static_assert(SECOND_SCREEN_INVENTORY_BYTES == sizeof(gSave.inventory),
+               "SECOND_SCREEN_INVENTORY_BYTES must match gSave.inventory");
 
 static SecondScreenSnapshot sSnapshot;
 static SNAPSHOT_MUTEX_TYPE sSnapshotMutex = SNAPSHOT_MUTEX_INITIALIZER;
@@ -79,6 +83,60 @@ static void RefreshRegionNames(int saveLanguage) {
     if (sRegionNames[0][0] != '\0') {
         sRegionNamesLang = saveLanguage;
     }
+}
+
+/* The items' names, one read a tick so no frame pays for all of them. Written and read under the snapshot
+ * lock, which the text engine's call stays out of. */
+static char sItemNames[SECOND_SCREEN_ITEM_NAMES][SECOND_SCREEN_ITEM_NAME_LEN];
+static int sItemNamesLang = -1;
+static uint32_t sItemNamesRead;
+
+static void RefreshItemNames(int saveLanguage) {
+    if (sItemNamesLang != saveLanguage) {
+        SNAPSHOT_MUTEX_LOCK(&sSnapshotMutex);
+        sItemNamesRead = 0;
+        SNAPSHOT_MUTEX_UNLOCK(&sSnapshotMutex);
+        sItemNamesLang = saveLanguage;
+    }
+    if (sItemNamesRead < SECOND_SCREEN_ITEM_NAMES) {
+        char name[SECOND_SCREEN_ITEM_NAME_LEN];
+        Port_GameText_ToUtf8(TEXT_INDEX(TEXT_ITEMS, sItemNamesRead), name, sizeof(name));
+        SNAPSHOT_MUTEX_LOCK(&sSnapshotMutex);
+        memcpy(sItemNames[sItemNamesRead], name, sizeof(name));
+        sItemNamesRead++;
+        SNAPSHOT_MUTEX_UNLOCK(&sSnapshotMutex);
+    }
+}
+
+int Port_SecondScreenState_ItemName(uint32_t item, char out[SECOND_SCREEN_ITEM_NAME_LEN]) {
+    int ready;
+    SNAPSHOT_MUTEX_LOCK(&sSnapshotMutex);
+    ready = sItemNamesRead == SECOND_SCREEN_ITEM_NAMES && item < SECOND_SCREEN_ITEM_NAMES;
+    if (ready) {
+        memcpy(out, sItemNames[item], SECOND_SCREEN_ITEM_NAME_LEN);
+    }
+    SNAPSHOT_MUTEX_UNLOCK(&sSnapshotMutex);
+    return ready;
+}
+
+/* The banner text of the area Link is in (enterRoomTextboxManager.c), read when the area or the language
+ * changes: like the region names, only the game thread may use the text engine. */
+extern const u16 gUnk_08108DE8[];
+static char sAreaName[SECOND_SCREEN_REGION_NAME_LEN];
+static int sAreaNameKey = -1;
+
+static void RefreshAreaName(uint8_t area, int saveLanguage) {
+    const int key = (saveLanguage << 8) | area;
+    if (sAreaNameKey == key || area >= 153) {
+        return;
+    }
+    sAreaName[0] = '\0';
+    const u32 location = gAreaMetadata[area].location;
+    if (location != 0 && gUnk_08108DE8[location] != 0 &&
+        Port_GameText_ToUtf8(gUnk_08108DE8[location], sAreaName, sizeof(sAreaName)) == 0) {
+        return; /* the text is not ready: again next tick */
+    }
+    sAreaNameKey = key;
 }
 
 void Port_SecondScreenState_Publish(void) {
@@ -161,6 +219,10 @@ void Port_SecondScreenState_Publish(void) {
         }
         RefreshRegionNames(gSaveHeader->language);
         memcpy(next.regionNames, sRegionNames, sizeof(next.regionNames));
+        RefreshItemNames(gSaveHeader->language);
+        RefreshAreaName(next.area, gSaveHeader->language);
+        memcpy(next.areaName, sAreaName, sizeof(next.areaName));
+        memcpy(next.inventory, gSave.inventory, sizeof(next.inventory));
         next.equippedA = gSave.stats.equipped[SLOT_A];
         next.equippedB = gSave.stats.equipped[SLOT_B];
         next.equippedSlotA = next.equippedA ? gItemMetaData[next.equippedA].menuSlot : 0xFF;

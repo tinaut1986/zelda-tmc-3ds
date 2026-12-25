@@ -279,6 +279,9 @@ void Port_Config_AnswerWideAi(bool yes);
 /* AUTO UPDATE (3DS): check for a newer build when the game opens and ask whether to install it. */
 bool Port_Config_GetAutoUpdate(void);
 void Port_Config_ToggleAutoUpdate(void);
+/* WEB GUIDE (3DS, web_guide): serve the game in progress to browsers on the network (web_guide_3ds.h). Off by default. */
+bool Port_Config_GetWebGuide(void);
+void Port_Config_ToggleWebGuide(void);
 int Port_Config_Get3DSDisplayStyle(void);
 const char* Port_Config_Get3DSDisplayStyleName(void);
 void Port_Config_Cycle3DSDisplayStyle(void);

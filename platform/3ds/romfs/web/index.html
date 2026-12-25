@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minish Cap 3DS</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg:#f3ead2; --panel:#fffaf0; --ink:#2d2a22; --dim:#6b6350; --line:#d8c9a3; --good:#2f6b34; --mark:#b3261e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#1b1f1a; --panel:#262b24; --ink:#ece6d6; --dim:#a8a28f; --line:#3d4438; --good:#8fcf8a; --mark:#ff7a6e; }
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline; padding:14px 20px; border-bottom:1px solid var(--line); }
+h1 { font-size:20px; margin:0; }
+#status { color:var(--dim); }
+#status.live { color:var(--good); }
+#status.lost { color:var(--mark); }
+main { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; padding:16px 20px; max-width:1500px; margin:auto; }
+@media (max-width:900px) { main { grid-template-columns:minmax(0,1fr); } }
+section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:16px; }
+h2 { font-size:16px; margin:0 0 10px; }
+canvas { width:100%; display:block; border-radius:4px; image-rendering:pixelated; }
+.where { color:var(--dim); margin:10px 0 0; }
+dl { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; margin:0; }
+dt { color:var(--dim); font-size:14px; }
+dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:6px; }
+li { border:1px solid var(--line); border-radius:6px; padding:6px 10px; overflow-wrap:anywhere; }
+li.none { border-style:dashed; color:var(--dim); }
+li small { color:var(--dim); display:block; }
+[hidden] { display:none; }
+</style>
+</head>
+<body>
+<header><h1>Minish Cap 3DS</h1><span id="status" role="status"></span></header>
+<main>
+  <div>
+    <section><h2 id="mapTitle"></h2><canvas id="map" width="960" height="640"></canvas><p class="where" id="where"></p></section>
+    <section id="roomsBox" hidden><h2 id="roomsTitle"></h2><canvas id="rooms" width="960" height="540"></canvas></section>
+  </div>
+  <div>
+    <section><h2 id="statsTitle"></h2><dl id="stats"></dl></section>
+    <div id="groups"></div>
+  </div>
+</main>
+<script>
+"use strict";
+// The console only sends data (docs/web-guide.md); everything shown is drawn here.
+const TEXT = {
+  en: { map:"Hyrule", rooms:"Rooms visited since the game was opened", stats:"Game", connecting:"Connecting…", live:"Connected to the console",
+        lost:"Connection lost, trying again…", title:"No game in progress", none:"Not found yet", used:"Handed over", equipped:"Equipped",
+        nomap:"Link does not have the map yet", hearts:"Hearts", pieces:"Pieces of heart", rupees:"Rupees", bombs:"Bombs", arrows:"Arrows",
+        shells:"Shells", fused:"Kinstones fused", figurines:"Figurines", items:"Items", quest:"Elements and gear", skills:"Sword techniques",
+        carried:"Quest items" },
+  es: { map:"Hyrule", rooms:"Salas visitadas desde que se abrió el juego", stats:"Partida", connecting:"Conectando…", live:"Conectado a la consola",
+        lost:"Conexión perdida, reintentando…", title:"No hay ninguna partida en curso", none:"Sin conseguir", used:"Entregado", equipped:"Equipado",
+        nomap:"Link todavía no tiene el mapa", hearts:"Corazones", pieces:"Trozos de corazón", rupees:"Rupias", bombs:"Bombas", arrows:"Flechas",
+        shells:"Caracolas", fused:"Piedras fusionadas", figurines:"Figuritas", items:"Objetos", quest:"Elementos y equipo", skills:"Técnicas de espada",
+        carried:"Objetos de misión" }
+};
+// Item ids (include/item_ids.h); a list is one slot whose later items replace the earlier ones.
+const GROUPS = {
+  items: [[1,2,3,4,6],[13,14],[7,8],[9,10],[11,12],[15,16],[17],[18],[19],[20],[21],[23],[28],[29],[30],[31]],
+  quest: [[64],[65],[66],[67],[68],[69],[70],[71],[103]],
+  skills: [[72],[73],[74],[75],[76],[77],[78],[79]],
+  carried: [[52],[53],[54],[55],[56],[57],[58],[59],[60],[61],[62]]
+};
+const $ = id => document.getElementById(id);
+const names = [];
+let meta = null, state = null, pos = null, picture = null, link = "connecting";
+let t = navigator.language.startsWith("es") ? TEXT.es : TEXT.en;
+
+const owned = id => (parseInt(state.inventory.substr((id >> 2) * 2, 2), 16) >> ((id & 3) * 2)) & 3;
+const nameOf = id => names[id] || "#" + id;
+
+function labels() {
+  $("mapTitle").textContent = t.map; $("roomsTitle").textContent = t.rooms; $("statsTitle").textContent = t.stats;
+  const s = $("status");
+  s.className = link === "live" ? "live" : link === "lost" ? "lost" : "";
+  s.textContent = t[link];
+}
+
+function drawMap() {
+  const c = $("map"), g = c.getContext("2d"), k = c.width / 240, css = getComputedStyle(document.body);
+  g.clearRect(0, 0, c.width, c.height);
+  const playing = state && state.game;
+  if (playing && state.hasMap && picture) {
+    g.imageSmoothingEnabled = false;
+    g.drawImage(picture, 0, 0, c.width, c.height);
+    // Regions the game's own map still covers stay covered here.
+    if (meta) for (const [r, x0, y0, x1, y1] of meta.regions) {
+      if ((state.revealed >>> r) & 1) continue;
+      g.fillStyle = "#8a8578";
+      g.fillRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
+    }
+  } else {
+    g.fillStyle = css.getPropertyValue("--line"); g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = css.getPropertyValue("--ink"); g.font = "28px system-ui"; g.textAlign = "center";
+    g.fillText(playing ? (state.hasMap ? "…" : t.nomap) : t.title, c.width / 2, c.height / 2);
+  }
+  if (playing && pos && pos.game && (pos.mx || pos.my)) dot(g, pos.mx * k, pos.my * k, pos.out);
+  let where = "";
+  if (playing && pos && pos.game) {
+    const region = meta && meta.regions.find(r => r[0] === pos.region);
+    where = [state.areaName, region && region[5]].filter((v, i, a) => v && v !== "..." && a.indexOf(v) === i).join(" · ");
+  }
+  $("where").textContent = where;
+}
+
+function dot(g, x, y, solid) {
+  g.beginPath(); g.arc(x, y, 11, 0, 7); g.lineWidth = 5; g.strokeStyle = "#fff"; g.stroke();
+  g.fillStyle = solid ? "#d32f2f" : "#d32f2f80"; g.fill();
+}
+
+function drawRooms() {
+  const rooms = state && state.game && state.rooms;
+  $("roomsBox").hidden = !(rooms && rooms.length && pos && pos.game);
+  if ($("roomsBox").hidden) return;
+  const c = $("rooms"), g = c.getContext("2d"), css = getComputedStyle(document.body), pad = 20;
+  const x0 = Math.min(...rooms.map(r => r[1])), y0 = Math.min(...rooms.map(r => r[2]));
+  const x1 = Math.max(...rooms.map(r => r[1] + r[3])), y1 = Math.max(...rooms.map(r => r[2] + r[4]));
+  const k = Math.min((c.width - 2 * pad) / (x1 - x0), (c.height - 2 * pad) / (y1 - y0));
+  const ox = (c.width - (x1 - x0) * k) / 2, oy = (c.height - (y1 - y0) * k) / 2;
+  g.clearRect(0, 0, c.width, c.height);
+  for (const [n, x, y, w, h] of rooms) {
+    g.fillStyle = css.getPropertyValue(n === pos.room ? "--good" : "--line");
+    g.globalAlpha = n === pos.room ? 0.45 : 1;
+    g.fillRect(ox + (x - x0) * k + 2, oy + (y - y0) * k + 2, w * k - 4, h * k - 4);
+    g.globalAlpha = 1;
+  }
+  dot(g, ox + (pos.x - x0) * k, oy + (pos.y - y0) * k, true);
+}
+
+function drawLists() {
+  const playing = state && state.game, stats = $("stats"), groups = $("groups");
+  stats.replaceChildren(); groups.replaceChildren();
+  if (!playing) return;
+  const add = (k, v) => { const d = document.createElement("div"), a = document.createElement("dt"), b = document.createElement("dd");
+    a.textContent = t[k]; b.textContent = v; d.append(a, b); stats.append(d); };
+  add("hearts", state.health / 8 + " / " + state.maxHealth / 8);
+  add("pieces", state.pieces + " / 4");
+  add("rupees", state.rupees + " / " + state.rupeesMax);
+  if (owned(7) || owned(8)) add("bombs", state.bombs.join(" / "));
+  if (owned(9) || owned(10)) add("arrows", state.arrows.join(" / "));
+  add("shells", state.shells); add("fused", state.fused); add("figurines", state.figurines);
+  for (const [key, slots] of Object.entries(GROUPS)) {
+    const box = document.createElement("section"), h = document.createElement("h2"), ul = document.createElement("ul");
+    let got = 0;
+    for (const slot of slots) {
+      const have = slot.filter(owned), id = have.filter(i => owned(i) === 1).pop() || have.pop(), li = document.createElement("li");
+      if (id) {
+        got++;
+        const bottle = id >= 28 && id <= 31 ? state.bottles[id - 28] : 0, note = document.createElement("small");
+        li.textContent = nameOf(bottle || id);
+        note.textContent = state.equipped.includes(id) ? t.equipped : key === "carried" && owned(id) === 2 ? t.used : "";
+        if (note.textContent) li.append(note);
+      } else { li.className = "none"; li.textContent = t.none; }
+      ul.append(li);
+    }
+    h.textContent = t[key] + " (" + got + " / " + slots.length + ")";
+    box.append(h, ul); groups.append(box);
+  }
+}
+
+function drawAll() { labels(); drawMap(); drawRooms(); drawLists(); }
+
+async function loadMap() {
+  // Not ready until the console's own map has been painted once.
+  try {
+    const r = await fetch("/map");
+    if (!r.ok) throw 0;
+    const d = new DataView(await r.arrayBuffer()), im = new ImageData(240, 160);
+    if (d.byteLength !== 76800) throw 0;
+    for (let i = 0; i < 38400; i++) {
+      const v = d.getUint16(i * 2, true);
+      im.data.set([(v >> 11) * 255 / 31, ((v >> 5) & 63) * 255 / 63, (v & 31) * 255 / 31, 255], i * 4);
+    }
+    const c = document.createElement("canvas"); c.width = 240; c.height = 160;
+    c.getContext("2d").putImageData(im, 0, 0);
+    picture = c; drawMap();
+  } catch { setTimeout(loadMap, 5000); }
+}
+
+const events = new EventSource("/events");
+const on = (name, f) => events.addEventListener(name, e => { f(JSON.parse(e.data)); });
+events.onopen = () => { link = "live"; labels(); if (!picture) loadMap(); };
+events.onerror = () => { link = "lost"; labels(); };
+on("meta", m => { meta = m; t = m.lang === 4 ? TEXT.es : TEXT.en; document.documentElement.lang = t === TEXT.es ? "es" : "en"; drawAll(); });
+on("names", m => { m.names.forEach((n, i) => { names[m.from + i] = n; }); drawLists(); });
+on("state", s => { state = s; drawAll(); });
+on("position", p => { pos = p; drawMap(); drawRooms(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+drawAll();
+</script>
+</body>
+</html>
