@@ -199,22 +199,33 @@ void Port_TTS_SpeakTextIndex(u32 textIndex) {
     Port_TTS_Speak(buf, &opts);
 }
 
-/* The place names of the Russian fan translation of the USA ROM use the banner font's codes: capitals from 0xBE
- * (without the hard sign, yeru and soft sign; 'A' itself is 0xBA), small letters from 0xDC. */
-static u32 RussianBannerCodePoint(u8 c) {
+/* The Russian fan translation of the USA ROM has two sets of codes. The place names (TEXT_WINDCRESTS) use the banner
+ * font's: capitals from 0xBE (without the hard sign, yeru and soft sign; 'A' itself is 0xBA), small letters from 0xDC.
+ * The rest use the message font's: the 33 capitals from 0x80, then the 33 small letters. */
+static u32 RussianCodePoint(u8 c, int banner) {
     static const u16 kCapitals[30] = {
         0x410, 0x411, 0x412, 0x413, 0x414, 0x415, 0x401, 0x416, 0x417, 0x418, 0x419, 0x41A, 0x41B, 0x41C, 0x41D,
         0x41E, 0x41F, 0x420, 0x421, 0x422, 0x423, 0x424, 0x425, 0x426, 0x427, 0x428, 0x429, 0x42D, 0x42E, 0x42F,
     };
-    if (c == 0xBA)
-        return 0x410;
-    if (c >= 0xBE && c < 0xBE + 30)
-        return kCapitals[c - 0xBE];
-    if (c >= 0xDC && c <= 0xFC) {
-        u32 n = c - 0xDC;
-        return n == 6 ? 0x451 : 0x430 + n - (n > 6);
+    const u32 capital = 0x410, small = 0x430;
+    u32 n;
+    if (banner) {
+        if (c == 0xBA)
+            return 0x410;
+        if (c >= 0xBE && c < 0xBE + 30)
+            return kCapitals[c - 0xBE];
+        if (c < 0xDC || c > 0xFC)
+            return 0;
+        n = c - 0xDC;
+        return n == 6 ? 0x451 : small + n - (n > 6);
     }
-    return 0;
+    if (c < 0x80 || c > 0xC1)
+        return 0;
+    n = c - 0x80;
+    if (n < 33)
+        return n == 6 ? 0x401 : capital + n - (n > 6);
+    n -= 33;
+    return n == 6 ? 0x451 : small + n - (n > 6);
 }
 
 /* The USA ROM has no accented letter in its first place name, so a name mostly above 0xB0 is the Russian one. */
@@ -258,7 +269,7 @@ u32 Port_GameText_ToUtf8(u32 textIndex, char* out, u32 cap) {
     sub_0805EEB4(&tok, textIndex);
     tok._c = (void*)&gUnk_08107BE0;
 
-    while (pos + 3 < cap && iter++ < 256) {
+    while (pos + 2 < cap && iter++ < 256) { /* room for two bytes and the end */
         u32 chr = GetCharacter(&tok);
         if (chr == 0)
             break;
@@ -270,10 +281,12 @@ u32 Port_GameText_ToUtf8(u32 textIndex, char* out, u32 cap) {
         if ((chr >> 8) != 1)
             continue;
         u8 c = (u8)(chr & 0xff);
-        u32 cyrillic = Port_Text_IsRussianRom() ? RussianBannerCodePoint(c) : 0;
-        if (cyrillic != 0) {
-            out[pos++] = (char)(0xC0 | (cyrillic >> 6));
-            out[pos++] = (char)(0x80 | (cyrillic & 0x3F));
+        u32 wide = Port_Text_IsRussianRom() ? RussianCodePoint(c, (textIndex >> 8) == TEXT_WINDCRESTS) : 0;
+        if (wide == 0 && (c == 0x8C || c == 0x9C))
+            wide = c == 0x8C ? 0x152 : 0x153; /* the French oe, the one letter outside Latin-1 */
+        if (wide != 0) {
+            out[pos++] = (char)(0xC0 | (wide >> 6));
+            out[pos++] = (char)(0x80 | (wide & 0x3F));
         } else if (c >= 0x20 && c < 0x7F) {
             out[pos++] = (char)c;
         } else if (c >= 0xA0) {

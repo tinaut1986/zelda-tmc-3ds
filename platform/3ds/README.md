@@ -96,6 +96,8 @@ Audio requires a working 3DS DSP firmware setup. On Luma3DS, use Rosalina's
   one is found, a window over every tab asks LATER / INSTALL; nothing installs by itself, and a failed
   check (no Wi-Fi) shows nothing. INSTALL downloads, installs and closes the game (`updater.c`,
   `Updater_AutoPrompt`).
+- WEB GUIDE (OPTIONS -> SYSTEM, `web_guide=0|1` in `tmc3ds.ini`, off by default): a read-only web page on port 8080 with
+  Hyrule's map, what is missing on it, the position and the items, for a browser on the same network (`docs/web-guide.md`).
 - GBA look (`gba_look_3ds.c`, OPTIONS: GBA GRID and GBA FRAME; `gba_grid=0..3` and `gba_frame=0|1` in
 - GBA look (`gba_look_3ds.c`, OPTIONS: GBA GRID and FRAME; `gba_grid=0..3` and `gba_frame=0..2` in
   `tmc3ds.ini`), after `../mzm`: GRID darkens one screen row in every two of the game's pixels (HIGH

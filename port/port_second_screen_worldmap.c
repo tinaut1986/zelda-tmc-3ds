@@ -409,7 +409,7 @@ static int BuildWorldMapImage(void) {
         DrawBgLayer(sImagePixels, bg1Map.data, bg1Map.len, mapTiles.data, mapTiles.len, bgPal,
                     MAP_LAYER_YSHIFT);
 
-        sPublishedImage = sImagePixels; /* publish only the finished image */
+        __atomic_store_n(&sPublishedImage, sImagePixels, __ATOMIC_RELEASE); /* publish only the finished image */
         ok = 1;
     }
 
@@ -438,6 +438,12 @@ const uint32_t* Port_SecondScreenWorldMap_GetImage(int32_t* outW, int32_t* outH)
 }
 
 #ifdef TMC_3DS
+const uint32_t* Port_SecondScreenWorldMap_PeekImage(int32_t* outW, int32_t* outH) {
+    *outW = WORLDMAP_IMAGE_W;
+    *outH = WORLDMAP_IMAGE_H;
+    return __atomic_load_n(&sPublishedImage, __ATOMIC_ACQUIRE);
+}
+
 const uint32_t* Port_SecondScreenWorldMap_GetFrameImage(int32_t* outW, int32_t* outH) {
     return Port_SecondScreenWorldMap_GetImage(outW, outH) ? sFramePixels : NULL;
 }

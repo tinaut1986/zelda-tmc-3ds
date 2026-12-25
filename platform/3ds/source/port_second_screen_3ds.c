@@ -289,6 +289,7 @@ int Port_SecondScreen_3DS_NeedsPeriodicRefresh(const SecondScreenSnapshot* snap,
         return 0;
     }
     if (settingsPage == SS_SETTINGS_UPDATE) return 1;
+    if (settingsPage == SS_SETTINGS_ROOT && Compact_WebGuideNeedsPaint()) return 1;
     if (settingsPage == SS_SETTINGS_OVERLAY) {
         /* Live diagnostics deliberately retain their slower refresh rate. */
         return 1;

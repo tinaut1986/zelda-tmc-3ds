@@ -24,6 +24,7 @@
 #endif
 #include "app_paths_3ds.h"
 #include "ftp_server_3ds.h"
+#include "web_guide_3ds.h"
 #include "platform_gpu_3ds.h"
 #include "top_view_3ds.h"
 #include "port_ppu_gpu_3ds.h"
@@ -1686,6 +1687,8 @@ static void PresentFrame(void) {
         }
     }
 #endif
+
+    WebGuide_Tick();
 
     /* Every third presentation cost 2759 repaints in 8336 frames, each a
      * software paint plus a 512 KB transfer -- about 169 KB a frame of GSP

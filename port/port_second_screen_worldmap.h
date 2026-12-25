@@ -26,6 +26,8 @@ extern "C" {
 const uint32_t* Port_SecondScreenWorldMap_GetImage(int32_t* outW, int32_t* outH);
 
 #ifdef TMC_3DS
+/* The image if the paint thread already made it, NULL otherwise: never builds it, so any thread may ask. */
+const uint32_t* Port_SecondScreenWorldMap_PeekImage(int32_t* outW, int32_t* outH);
 /* Same composition without BG1 terrain, for the unowned overworld map. */
 const uint32_t* Port_SecondScreenWorldMap_GetFrameImage(int32_t* outW, int32_t* outH);
 #endif

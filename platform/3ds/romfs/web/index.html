@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Minish Cap 3DS</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg:#14201b; --panel:#1b2a23; --raise:#26382f; --line:#3a5044; --ink:#f2ecd9; --dim:#a9b8a8; --gold:#e8c465; --good:#8fd18a; --bad:#ff8a7a; }
+* { box-sizing:border-box; }
+html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,sans-serif; display:grid; grid-template-columns:minmax(0,1fr) 400px; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+[hidden] { display:none !important; }
+#stage { position:relative; overflow:hidden; min-height:0; }
+#map { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
+#map.drag { cursor:grabbing; }
+#chips { position:absolute; left:12px; top:12px; right:64px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
+#chips button { pointer-events:auto; display:flex; align-items:center; gap:6px; min-height:40px; padding:4px 12px 4px 8px; border-radius:20px; background:#14201be6; border:1px solid var(--line); color:var(--dim); }
+#chips button[aria-pressed=true] { border-color:var(--gold); color:var(--ink); background:#2c4034f2; }
+#chips button[aria-pressed=false] .icon { opacity:.45; }
+#chips .plain { padding:4px 14px; }
+#zoom { position:absolute; right:12px; top:12px; display:grid; gap:6px; }
+#zoom button { width:40px; height:40px; border-radius:8px; background:#14201be6; border:1px solid var(--line); font-size:20px; text-align:center; }
+#where { border:1px solid var(--line); min-height:40px; position:absolute; left:12px; bottom:12px; padding:6px 12px; border-radius:6px; background:#14201be6; max-width:calc(100% - 24px); }
+#where:empty { display:none; }
+aside { background:var(--panel); border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+header { padding:12px 16px; border-bottom:1px solid var(--line); }
+#status { color:var(--dim); font-size:14px; }
+#status.live { color:var(--good); }
+#status.lost { color:var(--bad); }
+#hearts { display:flex; flex-wrap:wrap; margin:6px 0 4px -4px; }
+#hearts > span { width:22px; height:20px; position:relative; }
+#hearts .icon { position:absolute; left:-10px; top:-10px; width:40px; height:40px; }
+#hearts .off { filter:grayscale(1) brightness(.45); }
+#counts { display:flex; flex-wrap:wrap; gap:2px 14px; font-variant-numeric:tabular-nums; }
+#counts span { display:flex; align-items:center; gap:4px; }
+nav { display:flex; border-bottom:1px solid var(--line); }
+nav button { flex:1 1 auto; padding:0 4px; min-height:44px; text-align:center; color:var(--dim); border-bottom:3px solid transparent; }
+nav button[aria-selected=true] { color:var(--ink); border-color:var(--gold); }
+#body { overflow:auto; flex:1; padding:12px 16px 24px; }
+.icon { width:24px; height:24px; flex:none; display:inline-block; image-rendering:pixelated; background-size:100% 100%; }
+.big { width:48px; height:48px; }
+h2 { font-size:16px; margin:10px 0 4px; display:flex; align-items:center; gap:8px; }
+h2 small { margin-left:auto; color:var(--dim); font-weight:400; font-variant-numeric:tabular-nums; }
+ul { list-style:none; margin:0; padding:0; }
+.row { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:6px 8px; border-radius:6px; }
+.row:hover { background:var(--raise); }
+.row[aria-current=true] { background:var(--raise); box-shadow:inset 3px 0 var(--gold); }
+.row b { font-weight:500; display:block; }
+.row small, .note { color:var(--dim); font-size:14px; }
+.row.got b { color:var(--dim); }
+.tick { margin-left:auto; flex:none; width:22px; height:22px; border-radius:11px; background:#2f8f46; color:#fff; font-size:14px; line-height:22px; text-align:center; }
+.slot { position:relative; }
+.slot .tick { position:absolute; right:4px; top:4px; width:18px; height:18px; line-height:18px; font-size:12px; }
+.group:first-child { flex:1; }
+.go { display:block; width:100%; min-height:44px; margin:10px 0 4px; padding:8px 12px; border:1px solid var(--gold); border-radius:8px; text-align:center; font-weight:600; }
+.go:hover { background:var(--raise); }
+.back { min-height:40px; padding:0 8px 0 0; color:var(--gold); }
+#floors { position:absolute; left:12px; top:50%; transform:translateY(-50%); max-height:calc(100% - 116px); overflow-y:auto; scrollbar-width:none; display:grid; gap:4px; }
+#floors button { min-height:44px; min-width:52px; padding:3px 8px; border:1px solid var(--line); border-radius:8px; background:#14201be6; text-align:center; line-height:1.15; }
+#floors button[aria-pressed=true] { border-color:var(--gold); background:#2c4034f2; }
+#floors small { display:block; color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; }
+#floors .done small { color:var(--good); }
+#tally { position:absolute; left:12px; top:12px; right:64px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; font-variant-numeric:tabular-nums; }
+#tally > * { pointer-events:auto; flex:none; display:flex; align-items:center; gap:4px; min-height:40px; padding:4px 10px 4px 6px; border-radius:20px; background:#14201be6; border:1px solid var(--line); }
+#tally button { padding:4px 14px; border-color:var(--gold); }
+#tally .done { color:var(--good); }
+.facts { margin:4px 0 8px; }
+.facts div { display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px solid var(--line); }
+.facts div > :last-child { color:var(--dim); text-align:right; font-variant-numeric:tabular-nums; }
+.facts div.done > :last-child { color:var(--good); }
+.title { display:flex; align-items:center; gap:12px; margin:4px 0; font-size:20px; font-weight:600; }
+.left { margin-left:auto; flex:none; color:var(--dim); font-size:14px; font-variant-numeric:tabular-nums; }
+.group { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; font-weight:600; }
+.group::before { content:""; width:8px; height:8px; margin:0 4px; border:solid var(--dim); border-width:0 2px 2px 0; transform:rotate(45deg); }
+.group[aria-expanded=false]::before { transform:rotate(-45deg); }
+.group:hover { background:var(--raise); border-radius:6px; }
+label.all { display:flex; gap:8px; align-items:center; min-height:40px; }
+#card { background:var(--raise); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:8px; }
+#card .top { display:flex; gap:12px; align-items:center; }
+#card b { font-size:17px; }
+#card canvas, #here canvas { display:block; max-width:100%; max-height:38vh; margin:10px auto 0; image-rendering:pixelated; border-radius:4px; }
+#card .close { margin-left:auto; align-self:start; width:36px; height:36px; text-align:center; font-size:20px; }
+.slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:8px; }
+.slot { background:var(--raise); border-radius:8px; padding:8px 4px; text-align:center; font-size:14px; line-height:1.2; overflow-wrap:anywhere; }
+.slot .icon { display:block; margin:0 auto 4px; }
+.slot.none { background:none; border:1px dashed var(--line); color:var(--dim); }
+.slot.none .icon { filter:brightness(0) opacity(.45); }
+.slot.on { box-shadow:inset 0 0 0 2px var(--gold); }
+@media (max-width:900px) {
+  body { grid-template-columns:minmax(0,1fr); grid-template-rows:52% 48%; }
+  aside { border-left:0; border-top:1px solid var(--line); }
+  #chips { flex-wrap:nowrap; overflow-x:auto; pointer-events:auto; scrollbar-width:none; }
+  #chips button { flex:none; }
+}
+@media (max-width:900px), (max-height:500px) { /* phones: the counts small, the floors under them */
+  #tally { gap:4px; font-size:14px; }
+  #tally > * { min-height:28px; padding:1px 8px 1px 3px; gap:1px; }
+  #tally button { min-height:32px; padding:1px 10px; }
+  #floors { top:auto; bottom:58px; transform:none; max-height:calc(100% - 160px); }
+  #floors button { min-height:40px; padding:1px 8px; }
+}
+@media (max-height:500px) { #floors { max-height:calc(100% - 130px); } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="map"></canvas>
+  <div id="chips"></div>
+  <div id="tally" hidden></div><div id="floors" hidden></div>
+  <div id="zoom"><button id="in">+</button><button id="out">−</button><button id="link"></button></div>
+  <button id="where"></button>
+</div>
+<aside>
+  <header><span id="status" role="status"></span><div id="hearts"></div><div id="counts"></div></header>
+  <nav role="tablist"><button role="tab" id="tabMap"></button><button role="tab" id="tabDungeons"></button><button role="tab" id="tabCaves"></button><button role="tab" id="tabItems"></button></nav>
+  <div id="body"><div id="card" hidden></div><div id="here" hidden></div><div id="list"></div></div>
+</aside>
+<script>
+"use strict";
+// The console only sends data (docs/web-guide.md): the save, the lists of places and the ROM's own graphics, packed as
+// the game stores them. Everything shown is unpacked and drawn here.
+const TEXT = {
+  en: { connecting:"Connecting…", live:"Connected to the console", lost:"Connection lost, trying again…", title:"Load a game on the console to see what there is to find.",
+        map:"Map", dungeons:"Dungeons", caves:"Indoors", items:"Inventory",
+        see:"See it from inside", back:"Back", onMap:"See on the map", done:"Completed", undone:"Not completed", boss:"Boss", mini:"Mini-bosses and fights", beaten:"Beaten", alive:"Not beaten yet",
+        visited:"Rooms visited", taken:"Things found", floor:"Floor", state:"State", empty:"There is nothing to find here.", whole:"Whole dungeon", also:"Show the ones with nothing to find too",
+        floors:{ out:"Outside", more:"Top", all:"Plan" }, cavesNote:"Caves, houses and Minish holes, by area. Open one to see it from inside.",
+        fights:{ madderpillar:"Madderpillar", chuchu:"Big Green ChuChu", spinychu:"Spiny ChuChus", helmasaur:"Helmasaurs", gleerok:"Gleerok", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Mazaal", scissors:"Scissors Beetles",
+                 bluechu:"Big Blue ChuChu", madderpillars:"Twin Madderpillars", octorok:"Big Octorok", reddarknut:"Red Darknut", gyorg:"Gyorg Pair", soldiers:"Ball and chain soldiers", vaati:"Vaati", gibdo:"Gibdos" },
+        kindsIn:{ cave:"Cave", dig:"Dug cave", minish:"Minish cave", village:"Minish Village", path:"Minish path", house:"House", minishhouse:"Minish house", tree:"Inside a tree", dojo:"Dojo", fairy:"Fairy fountain", beanstalk:"Beanstalk",
+                  statue:"Inside an Armos", attic:"Attic", tower:"Tower", grave:"Grave", sewer:"Sewers", fountain:"Fountain cave", castle:"Castle" }, all:"Show all", nothing:"Hide all", found:"Hide what you already have", complete:"Nothing missing here.", loading:"Loading...",
+        own:{ 112:"Butterfly: faster arrows", 113:"Butterfly: faster digging", 114:"Butterfly: faster swimming",
+              115:"Faster spin attack charge", 116:"Faster split", 117:"Longer great spin attack" },
+        off:"All the types are hidden. Pick one above the map.", fusion:"Appears after fusing kinstones", inside:"Inside. The map shows the way in.", noPicture:"This room has no picture.",
+        got:"You have it", here:"You are here", spot:"In the same place", close:"Close", zoomIn:"Zoom in", zoomOut:"Zoom out", link:"Go to Link", unknown:"Item",
+        kinds:["Hearts","Items","Sword techniques","Kinstones","Shells","Rupees","Dungeons"], kin:["gold kinstone","red kinstone","blue kinstone","green kinstone"],
+        gear:"Items", quest:"Elements and gear", skills:"Sword techniques", carried:"Quest items", used:"handed over", pieces:"Pieces of heart" },
+  es: { connecting:"Conectando…", live:"Conectado a la consola", lost:"Conexión perdida, reintentando…", title:"Carga una partida en la consola para ver lo que hay por encontrar.",
+        map:"Mapa", dungeons:"Mazmorras", caves:"Interiores", items:"Inventario",
+        see:"Ver por dentro", back:"Volver", onMap:"Ver en el mapa", done:"Completada", undone:"Sin completar", boss:"Jefe", mini:"Minijefes y combates", beaten:"Vencido", alive:"Sin vencer",
+        visited:"Salas visitadas", taken:"Cosas conseguidas", floor:"Planta", state:"Estado", empty:"Aquí no hay nada que encontrar.", whole:"Toda la mazmorra", also:"Mostrar también los que no tienen nada",
+        floors:{ out:"Exterior", more:"Cima", all:"Plano" }, cavesNote:"Cuevas, casas y agujeros minish, por zonas. Abre uno para verlo por dentro.",
+        fights:{ madderpillar:"Imos", chuchu:"Gran chuchu verde", spinychu:"Chuchus pinchos", helmasaur:"Yelmosaurios", gleerok:"Gleeok", darknut:"Darknut", eyegore:"Ojos diana", mazaal:"Hisse", scissors:"Ciervos voladores",
+                 bluechu:"Gran chuchu azul", madderpillars:"Dos Imos", octorok:"Ferrus negro", reddarknut:"Darknut rojo", gyorg:"Gyorg", soldiers:"Ferrobolas", vaati:"Vaati", gibdo:"Gibdos" },
+        kindsIn:{ cave:"Cueva", dig:"Cueva excavada", minish:"Cueva minish", village:"Aldea minish", path:"Sendero minish", house:"Casa", minishhouse:"Casa minish", tree:"Interior de un árbol", dojo:"Dojo", fairy:"Fuente de las hadas", beanstalk:"Planta trepadora",
+                  statue:"Interior de un Armos", attic:"Desván", tower:"Torre", grave:"Tumba", sewer:"Alcantarillas", fountain:"Cueva de la fuente", castle:"Castillo" }, all:"Mostrar todo", nothing:"Quitar todo", found:"Ocultar lo que ya tienes", complete:"Aquí no falta nada.", loading:"Cargando...",
+        own:{ 112:"Mariposa: flechas más rápidas", 113:"Mariposa: cavar más rápido", 114:"Mariposa: nadar más rápido",
+              115:"Carga más rápida del ataque circular", 116:"División más rápida", 117:"Gran ataque circular más largo" },
+        off:"Todos los tipos están ocultos. Elige uno encima del mapa.", fusion:"Aparece al fusionar piedras de la suerte", inside:"Está dentro. El mapa marca la entrada.", noPicture:"Esta sala no tiene imagen.",
+        got:"Ya lo tienes", here:"Estás aquí", spot:"En el mismo sitio", close:"Cerrar", zoomIn:"Acercar", zoomOut:"Alejar", link:"Ir a Link", unknown:"Objeto",
+        kinds:["Corazones","Objetos","Técnicas","Piedras","Caracolas","Rupias","Mazmorras"], kin:["piedra dorada","piedra roja","piedra azul","piedra verde"],
+        gear:"Objetos", quest:"Elementos y equipo", skills:"Técnicas de espada", carried:"Objetos de misión", used:"entregado", pieces:"Trozos de corazón" },
+  fr: { connecting:"Connexion…", live:"Connecté à la console", lost:"Connexion perdue, nouvel essai…", title:"Charge une partie sur la console pour voir ce qu'il reste à trouver.",
+        map:"Carte", dungeons:"Donjons", caves:"Intérieurs", items:"Inventaire",
+        see:"Voir l'intérieur", back:"Retour", onMap:"Voir sur la carte", done:"Terminé", undone:"Non terminé", boss:"Boss", mini:"Mini-boss et combats", beaten:"Vaincu", alive:"Pas encore vaincu",
+        visited:"Salles visitées", taken:"Objets trouvés", floor:"Étage", state:"État", empty:"Il n'y a rien à trouver ici.", whole:"Tout le donjon", also:"Montrer aussi les lieux où il n'y a rien",
+        floors:{ out:"Extérieur", more:"Sommet", all:"Plan" }, cavesNote:"Grottes, maisons et trous minish, par région. Ouvre un lieu pour voir l'intérieur.",
+        fights:{ madderpillar:"Chenille", chuchu:"Blob Vert Géant", spinychu:"Blobs piquants", helmasaur:"Hiploops", gleerok:"Gleeok", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Ohisse", scissors:"Scarabées-ciseaux",
+                 bluechu:"Blob Bleu Géant", madderpillars:"Deux Chenilles", octorok:"Octorok Géant", reddarknut:"Darknut rouge", gyorg:"Couple de Gyorgs", soldiers:"Chevaliers Fléau", vaati:"Vaati", gibdo:"Gibdos" },
+        kindsIn:{ cave:"Grotte", dig:"Grotte creusée", minish:"Grotte minish", village:"Village minish", path:"Sentier minish", house:"Maison", minishhouse:"Maison minish", tree:"Intérieur d'un arbre", dojo:"Dojo", fairy:"Fontaine des fées", beanstalk:"Haricot géant",
+                  statue:"Intérieur d'un Armos", attic:"Grenier", tower:"Tour", grave:"Tombe", sewer:"Égouts", fountain:"Grotte de la fontaine", castle:"Château" }, all:"Tout montrer", nothing:"Tout cacher", found:"Cacher ce que tu as déjà", complete:"Il ne manque rien ici.", loading:"Chargement...",
+        own:{ 112:"Papillon : flèches plus rapides", 113:"Papillon : creuser plus vite", 114:"Papillon : nager plus vite",
+              115:"Attaque Tornade chargée plus vite", 116:"Division plus rapide", 117:"Grande Tornade plus longue" },
+        off:"Tous les types sont cachés. Choisis-en un au-dessus de la carte.", fusion:"Apparaît après un assemblage de Fragments du Bonheur", inside:"C'est à l'intérieur. La carte montre l'entrée.", noPicture:"Cette salle n'a pas d'image.",
+        got:"Tu l'as déjà", here:"Tu es ici", spot:"Au même endroit", close:"Fermer", zoomIn:"Zoom avant", zoomOut:"Zoom arrière", link:"Aller à Link", unknown:"Objet",
+        kinds:["Cœurs","Objets","Techniques","Fragments","Coquillages","Rubis","Donjons"], kin:["fragment doré","fragment rouge","fragment bleu","fragment vert"],
+        gear:"Objets", quest:"Éléments et équipement", skills:"Techniques d'épée", carried:"Objets de quête", used:"remis", pieces:"Quarts de cœur" },
+  de: { connecting:"Verbinden…", live:"Mit der Konsole verbunden", lost:"Verbindung verloren, neuer Versuch…", title:"Lade einen Spielstand auf der Konsole, um zu sehen, was es zu finden gibt.",
+        map:"Karte", dungeons:"Dungeons", caves:"Innenräume", items:"Inventar",
+        see:"Von innen ansehen", back:"Zurück", onMap:"Auf der Karte ansehen", done:"Abgeschlossen", undone:"Nicht abgeschlossen", boss:"Boss", mini:"Zwischenbosse und Kämpfe", beaten:"Besiegt", alive:"Noch nicht besiegt",
+        visited:"Besuchte Räume", taken:"Gefunden", floor:"Etage", state:"Status", empty:"Hier gibt es nichts zu finden.", whole:"Ganzer Dungeon", also:"Auch Orte zeigen, an denen es nichts gibt",
+        floors:{ out:"Außen", more:"Gipfel", all:"Plan" }, cavesNote:"Höhlen, Häuser und Minish-Löcher, nach Gebiet. Öffne einen Ort, um ihn von innen zu sehen.",
+        fights:{ madderpillar:"Imos", chuchu:"Grüner Riesenschleim", spinychu:"Dornen-Schleime", helmasaur:"Eisenmasken", gleerok:"Glirock", darknut:"Darknut", eyegore:"Eyegores", mazaal:"Quartoxuma", scissors:"Scherenkäfer",
+                 bluechu:"Blauer Riesenschleim", madderpillars:"Zwei Imos", octorok:"Großer Oktorok", reddarknut:"Roter Darknut", gyorg:"Gyorg-Paar", soldiers:"Eisenkugel-Soldaten", vaati:"Vaati", gibdo:"Gibdos" },
+        kindsIn:{ cave:"Höhle", dig:"Gegrabene Höhle", minish:"Minish-Höhle", village:"Minish-Dorf", path:"Minish-Pfad", house:"Haus", minishhouse:"Minish-Haus", tree:"In einem Baum", dojo:"Dojo", fairy:"Feenquelle", beanstalk:"Bohnenranke",
+                  statue:"In einem Armos", attic:"Dachboden", tower:"Turm", grave:"Grab", sewer:"Kanalisation", fountain:"Brunnenhöhle", castle:"Schloss" }, all:"Alle zeigen", nothing:"Alle ausblenden", found:"Gefundenes ausblenden", complete:"Hier fehlt nichts.", loading:"Lädt...",
+        own:{ 112:"Schmetterling: schnellere Pfeile", 113:"Schmetterling: schneller graben", 114:"Schmetterling: schneller schwimmen",
+              115:"Wirbelattacke lädt schneller", 116:"Schnellere Teilung", 117:"Längere große Wirbelattacke" },
+        off:"Alle Arten sind ausgeblendet. Wähle eine über der Karte.", fusion:"Erscheint nach dem Verschmelzen von Glücksfragmenten", inside:"Im Inneren. Die Karte zeigt den Eingang.", noPicture:"Von diesem Raum gibt es kein Bild.",
+        got:"Hast du schon", here:"Du bist hier", spot:"Am selben Ort", close:"Schließen", zoomIn:"Vergrößern", zoomOut:"Verkleinern", link:"Zu Link", unknown:"Gegenstand",
+        kinds:["Herzen","Gegenstände","Techniken","Fragmente","Muscheln","Rubine","Dungeons"], kin:["goldenes Fragment","rotes Fragment","blaues Fragment","grünes Fragment"],
+        gear:"Gegenstände", quest:"Elemente und Ausrüstung", skills:"Schwerttechniken", carried:"Questgegenstände", used:"abgegeben", pieces:"Herzteile" },
+  it: { connecting:"Connessione…", live:"Connesso alla console", lost:"Connessione persa, nuovo tentativo…", title:"Carica una partita sulla console per vedere cosa c'è da trovare.",
+        map:"Mappa", dungeons:"Labirinti", caves:"Interni", items:"Inventario",
+        see:"Vedi l'interno", back:"Indietro", onMap:"Vedi sulla mappa", done:"Completato", undone:"Non completato", boss:"Boss", mini:"Miniboss e scontri", beaten:"Sconfitto", alive:"Non ancora sconfitto",
+        visited:"Stanze visitate", taken:"Cose trovate", floor:"Piano", state:"Stato", empty:"Qui non c'è niente da trovare.", whole:"Tutto il labirinto", also:"Mostra anche i luoghi in cui non c'è niente",
+        floors:{ out:"Esterno", more:"Cima", all:"Pianta" }, cavesNote:"Grotte, case e buchi Minish, per zona. Aprine uno per vederlo dall'interno.",
+        fights:{ madderpillar:"Imos", chuchu:"Grande Chu Chu verde", spinychu:"Chu Chu Spina", helmasaur:"Hiplup", gleerok:"Gleeok", darknut:"Darknut", eyegore:"Igor", mazaal:"Ois", scissors:"Cervi volanti",
+                 bluechu:"Grande Chu Chu blu", madderpillars:"Due Imos", octorok:"Grande Octorok", reddarknut:"Darknut rosso", gyorg:"Coppia di Gyorg", soldiers:"Soldati di Ferro", vaati:"Vaati", gibdo:"Ghibdo" },
+        kindsIn:{ cave:"Grotta", dig:"Grotta scavata", minish:"Grotta Minish", village:"Villaggio Minish", path:"Sentiero Minish", house:"Casa", minishhouse:"Casa Minish", tree:"Interno di un albero", dojo:"Dojo", fairy:"Fonte delle fate", beanstalk:"Pianta di fagioli",
+                  statue:"Interno di un Armos", attic:"Soffitta", tower:"Torre", grave:"Tomba", sewer:"Fogne", fountain:"Grotta della fontana", castle:"Castello" }, all:"Mostra tutto", nothing:"Nascondi tutto", found:"Nascondi ciò che hai già", complete:"Qui non manca niente.", loading:"Caricamento...",
+        own:{ 112:"Farfalla: frecce più veloci", 113:"Farfalla: scavi più in fretta", 114:"Farfalla: nuoti più in fretta",
+              115:"Attacco Vortice caricato più in fretta", 116:"Divisione più veloce", 117:"Grande Vortice più lungo" },
+        off:"Tutti i tipi sono nascosti. Scegline uno sopra la mappa.", fusion:"Appare dopo aver unito i Frammenti di gioia", inside:"È all'interno. La mappa mostra l'entrata.", noPicture:"Questa stanza non ha immagine.",
+        got:"Ce l'hai già", here:"Sei qui", spot:"Nello stesso punto", close:"Chiudi", zoomIn:"Ingrandisci", zoomOut:"Riduci", link:"Vai a Link", unknown:"Oggetto",
+        kinds:["Cuori","Oggetti","Tecniche","Frammenti","Conchiglie","Rupie","Labirinti"], kin:["frammento dorato","frammento rosso","frammento blu","frammento verde"],
+        gear:"Oggetti", quest:"Elementi ed equipaggiamento", skills:"Tecniche di spada", carried:"Oggetti delle missioni", used:"consegnato", pieces:"Frammenti di cuore" },
+  ru: { connecting:"Подключение…", live:"Консоль подключена", lost:"Связь потеряна, новая попытка…", title:"Загрузи игру на консоли, чтобы увидеть, что можно найти.",
+        map:"Карта", dungeons:"Подземелья", caves:"Внутри", items:"Инвентарь",
+        see:"Посмотреть внутри", back:"Назад", onMap:"Показать на карте", done:"Пройдено", undone:"Не пройдено", boss:"Босс", mini:"Мини-боссы и бои", beaten:"Победа", alive:"Ещё нет победы",
+        visited:"Посещено комнат", taken:"Найдено", floor:"Этаж", state:"Состояние", empty:"Здесь нечего искать.", whole:"Всё подземелье", also:"Показать и места, где ничего нет",
+        floors:{ out:"Снаружи", more:"Вершина", all:"План" }, cavesNote:"Пещеры, дома и норы Минишей по областям. Открой место, чтобы увидеть его внутри.",
+        fights:{ madderpillar:"Бешеная Гусеница", chuchu:"Гигантский Зелёный Чучу", spinychu:"Шипастые Чучу", helmasaur:"Шлемозавры", gleerok:"Глирок", darknut:"Рыцарь", eyegore:"Циклопы", mazaal:"Мазаал", scissors:"Жуки-секачи",
+                 bluechu:"Гигантский Синий Чучу", madderpillars:"Две Бешеные Гусеницы", octorok:"Гигантский Окторок", reddarknut:"Красный Рыцарь", gyorg:"Гёрг и Гёргина", soldiers:"Воины с цепом", vaati:"Ваати", gibdo:"Мумии" },
+        kindsIn:{ cave:"Пещера", dig:"Вырытая пещера", minish:"Пещера Минишей", village:"Деревня Минишей", path:"Тропа Минишей", house:"Дом", minishhouse:"Дом Минишей", tree:"Внутри дерева", dojo:"Додзё", fairy:"Источник фей", beanstalk:"Бобовый стебель",
+                  statue:"Внутри Армоса", attic:"Чердак", tower:"Башня", grave:"Могила", sewer:"Подземные ходы", fountain:"Пещера фонтана", castle:"Замок" }, all:"Показать всё", nothing:"Скрыть всё", found:"Скрыть найденное", complete:"Здесь всё найдено.", loading:"Загрузка...",
+        own:{ 112:"Бабочка: стрелы быстрее", 113:"Бабочка: копать быстрее", 114:"Бабочка: плавать быстрее",
+              115:"Круговая Атака заряжается быстрее", 116:"Быстрое разделение", 117:"Великая Круговая Атака дольше" },
+        off:"Все виды скрыты. Выбери вид над картой.", fusion:"Появляется после соединения Камней Удачи", inside:"Это внутри. На карте отмечен вход.", noPicture:"Для этой комнаты нет изображения.",
+        got:"Уже есть", here:"Ты здесь", spot:"В том же месте", close:"Закрыть", zoomIn:"Приблизить", zoomOut:"Отдалить", link:"К Линку", unknown:"Предмет",
+        kinds:["Сердца","Предметы","Приёмы","Камни Удачи","Ракушки","Рупии","Подземелья"], kin:["золотой камень","красный камень","синий камень","зелёный камень"],
+        gear:"Предметы", quest:"Элементы и снаряжение", skills:"Приёмы с мечом", carried:"Предметы заданий", used:"отдано", pieces:"Части сердца" }
+};
+const KIND_ICON = [99, 1, 72, 128 + 13, 63, 84, 83];
+const [KINSTONE, SHELLS, LINK] = [92, 63, 146]; // LINK: the icon after the kinstone pieces, his face
+const BETTER = { 7:8, 9:10, 11:12, 13:14, 15:16 };  // an item the game replaces by a better one
+// Item ids (include/item_ids.h); a list is one slot whose later items replace the earlier ones.
+const SLOTS = {
+  gear: [[1,2,3,4,6],[13,14],[7,8],[9,10],[11,12],[15,16],[17],[18],[19],[20],[21],[23],[28],[29],[30],[31]],
+  quest: [[64],[65],[66],[67],[68],[69],[70],[71],[103]],
+  skills: [[72],[73],[74],[75],[76],[77],[78],[79],[115],[116],[117]],
+  carried: [[52],[53],[54],[55],[56],[57],[58],[59],[60],[61],[62]]
+};
+const WORLD_W = 3984, WORLD_H = 3168;
+const $ = id => document.getElementById(id);
+const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const sleep = ms => new Promise(f => setTimeout(f, ms));
+
+const LANGS = ["en", "en", "fr", "de", "es", "it", "ru"]; // by the game's language; 6 is the Russian fan translation
+let t = TEXT[navigator.language.slice(0, 2)] || TEXT.en;
+let meta = null, state = null, pos = null, link = "connecting", tab = "map", chosen = null, places = [], data = null;
+const itemNames = [];
+let placeNames = [];
+const saved = (() => { try { return JSON.parse(localStorage.getItem("guide")) || {}; } catch { return {}; } })();
+let shown = saved.shown || [true, true, true, false, false, false, false], hideFound = !!saved.hideFound, folded = saved.folded || {}, showEmpty = !!saved.showEmpty;
+const keep = () => { try { localStorage.setItem("guide", JSON.stringify({ shown, hideFound, folded, showEmpty })); } catch {} };
+const playing = () => !!(state && state.game);
+
+// ---- requests: the console serves few connections, so two at a time and patience ----
+const waiting = [];
+let running = 0;
+function get(path, first) {
+  return new Promise(done => { waiting[first ? "unshift" : "push"]({ path, done }); pump(); });
+}
+async function pump() {
+  if (running >= 2 || !waiting.length) return;
+  running++;
+  const { path, done } = waiting.shift();
+  let body = null;
+  for (let tries = 0; tries < 6; tries++) {
+    try {
+      const r = await fetch(path);
+      if (r.ok) { body = await r.arrayBuffer(); break; }
+      if (r.status === 404) break;
+    } catch {}
+    await sleep(500 * (tries + 1));
+  }
+  running--; done(body); pump();
+}
+const versioned = path => path + "?v=" + encodeURIComponent(meta.version + "-" + meta.rom);
+
+// ---- the ROM's graphics ----
+let levels = Array.from({ length: 32 }, (_, i) => i * 255 / 31 | 0), saturation = 0;
+function colour(r, g, b) { // one of the game's colours as the console shows it (port_color_grade.c)
+  r = levels[r]; g = levels[g]; b = levels[b];
+  if (saturation) {
+    const y = (299 * r + 587 * g + 114 * b) / 1000, f = v => Math.min(255, Math.max(0, y + (v - y) * (50 + saturation) / 50)) | 0;
+    r = f(r); g = f(g); b = f(b);
+  }
+  return (0xFF000000 | b << 16 | g << 8 | r) >>> 0;
+}
+const paletteInto = (colours, dest, bytes) => { for (let i = 0; i < bytes.length / 2; i++) {
+  const c = bytes[i * 2] | bytes[i * 2 + 1] << 8;
+  colours[(dest - 0x5000000) / 2 + i] = colour(c & 31, c >> 5 & 31, c >> 10 & 31);
+} };
+function unpack(b) { // LZ77 as the GBA's BIOS reads it
+  const n = b[1] | b[2] << 8 | b[3] << 16, out = new Uint8Array(n);
+  for (let i = 4, o = 0; o < n;) {
+    for (let f = b[i++], k = 128; k && o < n; k >>= 1) {
+      if (!(f & k)) { out[o++] = b[i++]; continue; }
+      const v = b[i] << 8 | b[i + 1], back = (v & 0xFFF) + 1; i += 2;
+      for (let c = (v >> 12) + 3; c-- && o < n; o++) out[o] = out[o - back];
+    }
+  }
+  return out;
+}
+function parts(buffer) {
+  const d = new DataView(buffer), out = [];
+  for (let at = 0; at + 16 <= buffer.byteLength;) {
+    const dest = d.getUint32(at, true), stored = d.getUint32(at + 8, true), packed = d.getUint32(at + 12, true);
+    const bytes = new Uint8Array(buffer, at + 16, stored);
+    if (dest !== 0x202AEB4 && dest !== 0x2010654) out.push([dest, packed ? unpack(bytes) : bytes]); // not the tile types
+    at += 16 + stored;
+  }
+  return out;
+}
+const gfx = new Map();
+function pieces(path, first) {
+  if (!gfx.has(path)) gfx.set(path, get(versioned(path), first).then(b => b && parts(b)));
+  return gfx.get(path);
+}
+// A room's picture, as LoadRoomGfx and the tilemap code would build it. null when the ROM has none.
+const rooms = new Map();
+function room(area, number, first) {
+  const key = area + "-" + number;
+  if (!rooms.has(key)) rooms.set(key, drawRoom(area, number, first).catch(() => null));
+  return rooms.get(key);
+}
+async function drawRoom(area, number, first) {
+  const own = await pieces("/gfx/room/" + area + "/" + number, first);
+  if (!own) return null;
+  const head = own.find(p => p[0] === 0)[1], h = i => head[i] | head[i + 1] << 8;
+  const [common, set, metatiles, zones] = await Promise.all([pieces("/gfx/common", true), pieces("/gfx/tiles/" + area + "/" + h(8), true), pieces("/gfx/meta/" + area, true),
+    (area === 1 || area === 2) && number === 0 ? pieces("/gfx/zones/" + area, true) : null]);
+  if (!set) return null;
+  const w = h(4), ht = h(6), ram = new Uint8Array(0x40000), vram = new Uint8Array(0x18000), colours = new Uint32Array(256);
+  for (const [dest, bytes] of [...(common || []), ...set, ...(metatiles || []), ...own]) {
+    if (dest >= 0x6000000) { if (dest - 0x6000000 + bytes.length <= vram.length) vram.set(bytes, dest - 0x6000000); }
+    else if (dest >= 0x5000000) paletteInto(colours, dest, bytes);
+    else if (dest >= 0x2000000 && dest - 0x2000000 + bytes.length <= ram.length) ram.set(bytes, dest - 0x2000000);
+  }
+  const mem = a => ram[a - 0x2000000] | ram[a - 0x1FFFFFF] << 8;
+  const c = document.createElement("canvas"); c.width = w; c.height = ht;
+  const im = new ImageData(w, ht), px = new Uint32Array(im.data.buffer).fill(0xFF000000), cols = w >> 4;
+  const sets = zones && zoneSets(zones, vram, colours);
+  const deep = area === 32 || area === 45; // Minish houses and holes: 256-colour tiles (LoadRoomGfx's switch)
+  const cell = (x, y, v, base) => {
+    if (deep) {
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+        const p = vram[(v & 1023) * 64 + (v & 2048 ? 7 - j : j) * 8 + (v & 1024 ? 7 - i : i)];
+        if (p && x + i < w && y + j < ht) px[(y + j) * w + x + i] = colours[p];
+      }
+      return;
+    }
+    const tile = (base + (v & 1023)) * 32, bank = (v >> 12) * 16;
+    if (tile + 32 > vram.length) return;
+    const zone = sets && sets(x + 4, y + 4, tile), tiles = zone ? zone.vram : vram, colour = zone ? zone.colours : colours;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+      const sx = v & 1024 ? 7 - i : i, sy = v & 2048 ? 7 - j : j, p = tiles[tile + sy * 4 + (sx >> 1)] >> (sx & 1) * 4 & 15;
+      if (p && x + i < w && y + j < ht) px[(y + j) * w + x + i] = colour[bank + p];
+    }
+  };
+  if (own.some(p => p[0] === 0x2019EE0) && mem(0x2025EB4) === 0xFFFF) { // a picture, not metatiles: 32x32 blocks
+    for (let y = 0; y < ht >> 3; y++) for (let x = 0; x < w >> 3; x++) {
+      const block = y < 32 ? x >> 5 : x < 32 ? (w > 255 ? 2 : 1) : 3;
+      cell(x * 8, y * 8, mem(0x2019EE0 + (block * 1024 + (y & 31) * 32 + (x & 31)) * 2), 0);
+    }
+  } else for (const [map, subs, base] of [[0x2025EB4, 0x202CEB4, 0], [0x200B654, 0x2012654, 512]]) {
+    for (let y = 0; y < ht >> 4; y++) for (let x = 0; x < cols; x++) {
+      const m = mem(map + (y * cols + x) * 2) & 0x3FFF;
+      if (m < 2048) for (let q = 0; q < 4; q++) cell(x * 16 + (q & 1) * 8, y * 16 + (q >> 1) * 8, mem(subs + m * 8 + q * 2), base);
+    }
+  }
+  c.getContext("2d").putImageData(im, 0, 0);
+  return Object.assign(c, { originX: h(0), originY: h(2) });
+}
+
+// The town and the Minish village load part of their tiles by where Link is: which set a spot takes, the nearest
+// region's in a gap (port/port_zone_tiles.c). The town has three lists, each for its own 0x1000 bytes of the tiles.
+function zoneSets(zones, vram, colours) {
+  const lists = [], sets = [];
+  for (const [dest, bytes] of zones) {
+    if (dest === 0) {
+      const v = i => bytes[i * 2] | bytes[i * 2 + 1] << 8, list = [];
+      for (let i = 0; v(i) !== 0xFF; i += 5) list.push([v(i), v(i + 1), v(i + 2), v(i + 1) + v(i + 3) - 1, v(i + 2) + v(i + 4) - 1]);
+      lists.push(list);
+    } else if (dest < 16) sets.push({ vram: vram.slice(), colours: colours.slice() });
+    else if (dest >= 0x6000000) sets[sets.length - 1].vram.set(bytes, dest - 0x6000000);
+    else paletteInto(sets[sets.length - 1].colours, dest, bytes);
+  }
+  return (x, y, tile) => {
+    const slot = lists.length > 1 ? (tile & 0x7FFF) >> 12 : 0;
+    if (slot >= lists.length) return null;
+    let best = null, least = 1e9;
+    for (const [set, x0, y0, x1, y1] of lists[slot]) {
+      const d = Math.max(x0 - x, x - x1, y0 - y, y - y1, 0);
+      if (d < least) { least = d; best = sets[set]; }
+    }
+    return best;
+  };
+}
+
+const icons = [];
+async function loadIcons() {
+  const b = await get(versioned("/icons"), true);
+  if (!b) return;
+  const v = new Uint16Array(b), size = 24 * 24;
+  for (let i = 0; i < v.length / size; i++) {
+    const im = new ImageData(24, 24), out = new Uint32Array(im.data.buffer);
+    for (let k = 0; k < size; k++) { const p = v[i * size + k]; if (p & 1) out[k] = colour(p >> 11, p >> 6 & 31, p >> 1 & 31); }
+    const c = document.createElement("canvas"); c.width = c.height = 24; c.getContext("2d").putImageData(im, 0, 0);
+    icons[i] = { c, url: "url(" + c.toDataURL() + ")" };
+  }
+  drawAll();
+}
+function icon(id, cls) {
+  const e = make("span", "icon" + (cls ? " " + cls : ""));
+  if (icons[id]) e.style.backgroundImage = icons[id].url;
+  return e;
+}
+
+// ---- the places ----
+const owned = id => (parseInt(state.inventory.substr((id >> 2) * 2, 2), 16) >> ((id & 3) * 2)) & 3;
+// the ROM's text list gives items 112-117 the names of other things: t.own has theirs
+const nameOf = id => t.own[id] || itemNames[id] || t.unknown;
+const hasFlag = f => (parseInt(state.flags.substr((f >> 3) * 2, 2), 16) >> (f & 7)) & 1;
+const kinstoneColour = v => v < 110 ? 0 : v < 113 ? 1 : v < 115 ? 2 : 3;
+
+async function loadPlaces() {
+  const b = await get("/places", true);
+  if (!b) return;
+  data = JSON.parse(new TextDecoder().decode(b));
+  const outdoors = new Set(data.world.map(r => r[0] + "-" + r[1]));
+  places = data.places.map(([kind, item, value, area, number, x, y, flag, own, fusion], id) => {
+    const r = data.rooms[area + "-" + number], out = outdoors.has(area + "-" + number), inside = r.length > 4;
+    return { id, kind, item, value, area, room: number, x, y, flag, own, fusion, inside, out,
+             wx: inside ? r[4] : r[0] + x, wy: inside ? r[5] : r[1] + y };
+  });
+  indexInsides(); refresh(); loadWorld(); route();
+}
+// ---- the insides: dungeon floors and the other interiors, each a picture made of its rooms ----
+let insides = [], homes = new Map(), dungeons = [], caves = [];
+function inside(rows, hash, fights) {
+  const rooms = rows.map(([area, number, x, y, w, h, ox, oy, visit]) => ({ area, number, x, y, w, h, ox, oy, visit, c: null }));
+  const one = { hash, rooms, w: Math.max(...rooms.map(r => r.x + r.w)), h: Math.max(...rooms.map(r => r.y + r.h)), places: [], fights: [], view: { x: 0, y: 0, k: 0 } };
+  for (const r of rooms) {
+    if (!homes.has(r.area + "-" + r.number)) homes.set(r.area + "-" + r.number, { one, r });
+    for (const p of places) if (p.area === r.area && p.room === r.number && !p.home) { p.home = one; p.sx = r.x + p.x; p.sy = r.y + p.y; one.places.push(p); }
+    for (const f of fights || []) if (f.area === r.area && f.room === r.number) { f.home = one; f.sx = r.x + r.w / 2; f.sy = r.y + r.h / 2; one.fights.push(f); }
+  }
+  insides.push(one);
+  return one;
+}
+function indexInsides() {
+  dungeons = data.dungeons.map((d, i) => {
+    const fights = d.bosses.map(([name, area, room, flags, boss]) => ({ name, area, room, flags, boss }));
+    const floors = d.floors.map(([name, rows], f) => Object.assign(inside(rows, "dungeons/" + i + "/" + f, fights), { name, floor: f }));
+    return { i, name: d.name, wx: d.door[0], wy: d.door[1], clear: d.clear, floors, fights, places: floors.flatMap(f => f.places) };
+  });
+  caves = data.interiors.map(([kind, area, wx, wy, rows], i) => Object.assign(inside(rows, "caves/" + i), { i, kind, area, wx, wy }));
+}
+const beaten = f => f.flags.some(hasFlag);
+const cleared = d => d.clear ? !!hasFlag(d.clear) : d.places.every(p => p.got);
+const complete = one => one.places.every(p => p.got);
+const tally = list => list.filter(p => p.got).length + "/" + list.length;
+const dungeonName = d => placeNames[data.names[d.floors[0].rooms[0].area]] || t.dungeons;
+const DUNGEON_ICON = [64, 65, 23, 66, 67, 6, 83]; // what each is entered for; the crypt, a small key
+const floorName = f => t.floors[f.name] || f.name, floorTitle = f => t.floors[f.name] || t.floor + " " + f.name;
+function caveTitles() { // the same name twice in a region gets a number, first those with something to find
+  const seen = {};
+  for (const c of [...caves].sort((a, b) => !a.places.length - !b.places.length)) { c.region = regionAt(c.wx, c.wy); const key = c.region + "|" + c.kind; seen[key] = (seen[key] || 0) + 1; c.nth = seen[key]; }
+  for (const c of caves) c.title = t.kindsIn[c.kind] + (seen[c.region + "|" + c.kind] > 1 ? " " + c.nth : "");
+}
+
+// ---- where the page is: #map, #dungeons, #dungeons/1/0, #caves, #caves/12, #items ----
+let here = null; // the inside being shown, null for the world
+function route() {
+  const [name, id, floor] = location.hash.slice(1).split("/"), next = ["map", "dungeons", "caves", "items"].includes(name) ? name : "map";
+  let one = null;
+  if (data && id !== undefined && next === "dungeons") { const d = dungeons[+id]; one = d ? d.floors[+floor || 0] || d.floors[0] : null; }
+  if (data && id !== undefined && next === "caves") one = caves[+id] || null;
+  const moved = tab !== next || here !== one;
+  if (moved) { flight++; if (here) here.view = { ...view }; else if (tab === "map") worldView = { ...view }; }
+  tab = next; here = one;
+  if (chosen && tab !== "map" && chosen.home !== here) { chosen = null; same = []; }
+  if (moved) {
+    // The lists of dungeons and interiors have the whole map beside them.
+    Object.assign(view, here ? here.view : tab === "map" ? worldView : { k: 0 });
+    if (!view.k && (here || tab !== "map")) Object.assign(view, { x: wide() / 2, y: high() / 2, k: least() });
+    if (here) for (const r of here.rooms) if (!r.c) room(r.area, r.number, true).then(c => { r.c = c; paint(); });
+    limit(); $("body").scrollTop = 0;
+    if (chosen && !here) fly(chosen.wx, chosen.wy, Math.max(view.k, 1.5)); // inside, the picture opens whole
+  }
+  drawAll();
+}
+const open = (hash, p) => { chosen = p || null; same = []; follow = false; if (location.hash === "#" + hash) route(); else location.hash = hash; };
+window.addEventListener("hashchange", route);
+const spotOf = p => here && p.home === here ? [p.sx, p.sy] : [p.wx, p.wy];
+
+function placeIcon(p) {
+  if (p.item === KINSTONE) return 128 + p.value - 101;
+  return p.item >= 115 && p.item <= 117 ? 72 : p.item;
+}
+function placeTitle(p) {
+  if (p.item === KINSTONE) { const n = t.kin[kinstoneColour(p.value)]; return n[0].toUpperCase() + n.slice(1); }
+  const n = nameOf(p.item);
+  return p.item === SHELLS && p.value > 1 ? n + " ×" + p.value : n;
+}
+function regionAt(wx, wy) {
+  if (!meta) return "";
+  const x = wx * 160 / WORLD_W + 40, y = wy * 128 / WORLD_H + 12;
+  const r = meta.regions.find(r => x >= r[1] && x < r[3] && y >= r[2] && y < r[4]);
+  return r ? r[5] : "";
+}
+const real = n => n && n !== "...";
+function placeWhere(p) {
+  const area = data && placeNames[data.names[p.area]], region = regionAt(p.wx, p.wy);
+  return [area, region].filter((v, i, a) => real(v) && a.indexOf(v) === i).join(" · ");
+}
+function refresh() { // which ones are already taken
+  if (playing()) for (const p of places) p.got = !!(p.flag ? hasFlag(p.flag) : owned(p.own) || BETTER[p.own] && owned(BETTER[p.own]));
+}
+const visible = p => shown[p.kind] && (!hideFound || !p.got);
+
+// ---- the map ----
+const canvas = $("map"), g = canvas.getContext("2d");
+const view = { x: WORLD_W / 2, y: WORLD_H / 2, k: 0 };
+let world = [], backdrop = null, clusters = [], dirty = false, flight = 0, follow = false;
+const size = () => [canvas.clientWidth, canvas.clientHeight];
+const wide = () => here ? here.w : WORLD_W, high = () => here ? here.h : WORLD_H;
+let worldView = { x: WORLD_W / 2, y: WORLD_H / 2, k: 0 };
+const fit = () => Math.min(size()[0] / wide(), size()[1] / high()), most = () => Math.max(4, fit());
+const least = () => { // a place from inside leaves room for what lies over its plan
+  const [w, h] = size(), side = here && here.floor !== undefined ? 72 : 0, top = here ? (h < 500 ? 84 : 56) : 0;
+  return Math.max(0.05, Math.min((w - 2 * side) / wide(), (h - 2 * top) / high()) * 0.95);
+};
+const toScreen = (x, y) => { const [w, h] = size(); return [(x - view.x) * view.k + w / 2, (y - view.y) * view.k + h / 2]; };
+function limit() {
+  view.k = Math.min(most(), Math.max(least(), view.k));
+  view.x = Math.min(wide(), Math.max(0, view.x)); view.y = Math.min(high(), Math.max(0, view.y));
+}
+function zoomAt(f, sx, sy) {
+  const [w, h] = size(), x = view.x + (sx - w / 2) / view.k, y = view.y + (sy - h / 2) / view.k;
+  view.k = Math.min(most(), Math.max(least(), view.k * f));
+  view.x = x - (sx - w / 2) / view.k; view.y = y - (sy - h / 2) / view.k;
+  limit(); paint();
+}
+function fly(x, y, k) {
+  const from = { ...view }, start = performance.now(), run = ++flight, time = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 400;
+  const step = now => {
+    if (run !== flight) return;
+    const a = Math.min(1, Math.max(0, (now - start) / time)), e = 1 - (1 - a) ** 3;
+    view.x = from.x + (x - from.x) * e; view.y = from.y + (y - from.y) * e; view.k = from.k + (k - from.k) * e;
+    limit(); paint(); if (a < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function linkSpot() {
+  if (!playing() || !pos || !pos.game) return null;
+  if (here) { const r = here.rooms.find(r => r.area === pos.area && r.number === pos.room); return r ? [r.x + pos.x - r.ox, r.y + pos.y - r.oy, true] : null; }
+  if (pos.out) return [pos.x, pos.y, true];
+  const r = data && data.rooms[pos.area + "-" + pos.room];
+  if (r && r.length > 4) return [r[4], r[5], false];
+  return pos.mx || pos.my ? [(pos.mx - 40) * WORLD_W / 160, (pos.my - 12) * WORLD_H / 128, false] : null;
+}
+async function loadWorld() {
+  world = data.world.map(([area, number, x, y, w, h]) => ({ area, number, x, y, w, h, c: null }));
+  const at = linkSpot() || [view.x, view.y], far = r => Math.hypot(r.x + r.w / 2 - at[0], r.y + r.h / 2 - at[1]);
+  world.sort((a, b) => far(a) - far(b));
+  for (const r of world) room(r.area, r.number).then(c => { r.c = c; paint(); });
+}
+async function loadBackdrop() { // the pause map, under the rooms still on their way; 503 until the console has painted it
+  const b = await get("/map");
+  if (!b || b.byteLength !== 76800) return;
+  const v = new Uint16Array(b), im = new ImageData(160, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 160; x++) {
+    const p = v[(y + 12) * 240 + x + 40];
+    im.data.set([(p >> 11) * 255 / 31, (p >> 5 & 63) * 255 / 63, (p & 31) * 255 / 31, 255], (y * 160 + x) * 4);
+  }
+  backdrop = document.createElement("canvas"); backdrop.width = 160; backdrop.height = 128;
+  backdrop.getContext("2d").putImageData(im, 0, 0); paint();
+}
+function paint() { if (!dirty) { dirty = true; requestAnimationFrame(draw); } }
+function badge(x, y, r, on) {
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = "#14201bee"; g.fill();
+  g.lineWidth = on ? 3 : 1.5; g.strokeStyle = on ? "#fff" : "#e8c465"; g.stroke();
+}
+function linkMark(c, x, y, exact) { // his face as on the pause map; see-through where only the entrance is known
+  const i = icons[LINK];
+  c.save(); if (!exact) c.globalAlpha = 0.7;
+  if (i) {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(i.c, x - 24, y - 24, 48, 48);
+  } else { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = "#39b54a"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke(); }
+  c.restore();
+}
+function tick(c, x, y) { // a green check: already taken
+  c.beginPath(); c.arc(x, y, 8, 0, 7); c.fillStyle = "#2f8f46"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#fff"; c.stroke();
+  c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x - 1, y + 3); c.lineTo(x + 4, y - 3); c.lineWidth = 2; c.stroke();
+}
+function skull(x, y) { // a fight
+  g.fillStyle = "#ff8a7a"; g.beginPath(); g.arc(x, y - 2, 7, 0, 7); g.fill(); g.fillRect(x - 4, y + 3, 8, 5);
+  g.fillStyle = "#14201b"; g.beginPath(); g.arc(x - 3, y - 2, 2, 0, 7); g.arc(x + 3, y - 2, 2, 0, 7); g.fill(); g.fillRect(x - 0.5, y + 4, 1, 4);
+}
+function marks() { // what the picture on show has on it
+  const place = p => { const [x, y] = spotOf(p); return { x, y, icon: placeIcon(p), got: p.got, place: p }; };
+  if (here) return [...here.fights.map(f => ({ x: f.sx, y: f.sy, fight: f, got: beaten(f) })), ...here.places.filter(p => !hideFound || !p.got || p === chosen).map(place)];
+  if (tab === "dungeons") return dungeons.map(d => ({ x: d.wx, y: d.wy, icon: DUNGEON_ICON[d.i], got: cleared(d), hash: d.floors[0].hash }));
+  if (tab === "caves") return caves.filter(caveShown).map(c => ({ x: c.wx, y: c.wy, icon: placeIcon(c.places.find(p => !p.got) || c.places[0] || { item: 83 }), got: complete(c), hash: c.hash }));
+  return places.filter(p => visible(p) || p === chosen).map(place);
+}
+const caveShown = c => (c.places.length ? !hideFound || !complete(c) : showEmpty);
+function draw() {
+  dirty = false;
+  const [w, h] = size(), dpr = devicePixelRatio || 1;
+  if (!w || !h) return;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = "#14201b"; g.fillRect(0, 0, w, h);
+  g.imageSmoothingEnabled = view.k * dpr < 1; g.imageSmoothingQuality = "medium";
+  const [ox, oy] = toScreen(0, 0), k = view.k;
+  if (backdrop && !here) { g.globalAlpha = 0.6; g.drawImage(backdrop, ox, oy, WORLD_W * k, WORLD_H * k); g.globalAlpha = 1; }
+  for (const r of here ? here.rooms : world) {
+    const x = ox + r.x * k, y = oy + r.y * k;
+    if (r.c && x < w && y < h && x + r.w * k > 0 && y + r.h * k > 0) g.drawImage(r.c, x, y, r.w * k + 0.5, r.h * k + 0.5);
+  }
+  // Markers closer than a finger's width share one.
+  clusters = [];
+  const cells = new Map();
+  if (playing()) for (const p of marks()) {
+    const [x, y] = toScreen(p.x, p.y);
+    if (x < -40 || y < -40 || x > w + 40 || y > h + 40) continue;
+    const cx = Math.floor(x / 34), cy = Math.floor(y / 34);
+    let into = null;
+    for (let j = -1; j < 2 && !into; j++) for (let i = -1; i < 2 && !into; i++)
+      into = (cells.get((cy + j) * 1000 + cx + i) || []).find(c => Math.hypot(c.x - x, c.y - y) < 30) || null;
+    if (into) { into.all.push(p); continue; }
+    const c = { x, y, all: [p] }, key = cy * 1000 + cx;
+    clusters.push(c); cells.set(key, [...(cells.get(key) || []), c]);
+  }
+  g.imageSmoothingEnabled = false;
+  for (const c of clusters) {
+    const p = c.all.find(m => m.place && m.place === chosen) || c.all.find(m => !m.got) || c.all[0], on = !!p.place && p.place === chosen, i = icons[p.icon];
+    const got = c.all.every(q => q.got);
+    g.globalAlpha = got ? 0.75 : 1;
+    badge(c.x, c.y, on ? 19 : 15, on);
+    if (p.fight) skull(c.x, c.y);
+    else if (i) { const s = on ? 32 : 24; g.drawImage(i.c, c.x - s / 2, c.y - s / 2, s, s); }
+    if (c.all.length > 1) {
+      g.font = "600 12px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+      const n = String(c.all.length), bw = Math.max(18, g.measureText(n).width + 8);
+      g.fillStyle = "#e8c465"; g.beginPath(); g.roundRect(c.x + 6, c.y - 21, bw, 17, 8); g.fill();
+      g.fillStyle = "#14201b"; g.fillText(n, c.x + 6 + bw / 2, c.y - 12);
+    }
+    g.globalAlpha = 1;
+    if (got) tick(g, c.x + 11, c.y + 11);
+  }
+  const me = linkSpot();
+  if (me) { const [x, y] = toScreen(me[0], me[1]); linkMark(g, x, y, me[2]); }
+}
+
+// ---- moving the map ----
+const fingers = new Map();
+let moved = 0;
+canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.offsetX, e.offsetY]); if (fingers.size === 1) moved = 0; flight++; canvas.classList.add("drag"); });
+canvas.addEventListener("pointermove", e => {
+  const old = fingers.get(e.pointerId);
+  if (!old) { canvas.style.cursor = hit(e.offsetX, e.offsetY) ? "pointer" : ""; return; }
+  const now = [e.offsetX, e.offsetY], other = [...fingers].find(f => f[0] !== e.pointerId);
+  moved += Math.abs(now[0] - old[0]) + Math.abs(now[1] - old[1]);
+  if (moved > 6) follow = false;
+  fingers.set(e.pointerId, now);
+  const half = other ? 2 : 1;
+  view.x -= (now[0] - old[0]) / view.k / half; view.y -= (now[1] - old[1]) / view.k / half;
+  if (other) {
+    const o = other[1], f = Math.hypot(now[0] - o[0], now[1] - o[1]) / Math.max(1, Math.hypot(old[0] - o[0], old[1] - o[1]));
+    zoomAt(f, (now[0] + o[0]) / 2, (now[1] + o[1]) / 2);
+  }
+  limit(); paint();
+});
+const lift = e => {
+  if (!fingers.delete(e.pointerId)) return;
+  canvas.classList.remove("drag");
+  if (e.type === "pointerup" && !fingers.size && moved <= 6) press(e.offsetX, e.offsetY);
+};
+canvas.addEventListener("pointerup", lift); canvas.addEventListener("pointercancel", lift);
+canvas.addEventListener("wheel", e => { e.preventDefault(); flight++; zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), e.offsetX, e.offsetY); }, { passive: false });
+new ResizeObserver(() => { if (!view.k) { view.k = fit(); const s = linkSpot(); if (s) goLink(); } limit(); paint(); }).observe($("stage"));
+const hit = (x, y) => clusters.find(c => Math.hypot(c.x - x, c.y - y) < 20);
+function press(x, y) {
+  const c = hit(x, y);
+  if (!c) return;
+  const [p] = c.all, together = c.all.every(q => Math.hypot(q.x - p.x, q.y - p.y) < 8);
+  if (together || view.k >= most()) {
+    const all = c.all.filter(m => m.place).map(m => m.place);
+    if (all.length) choose(all[0], all, false);
+    else if (p.hash) open(p.hash);
+  } else {
+    const xs = c.all.map(q => q.x), ys = c.all.map(q => q.y);
+    fly((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.min(most(), view.k * 2.2));
+  }
+}
+const linkHome = () => playing() && pos && pos.game && !pos.out && homes.get(pos.area + "-" + pos.room);
+function goLink() { // to the picture he is in, then to him
+  const home = linkHome(), hash = home ? home.one.hash : here || tab !== "map" ? "map" : "";
+  if (hash && location.hash !== "#" + hash) { open(hash); setTimeout(goLink, 0); return; }
+  const s = linkSpot(); if (s) { follow = true; fly(s[0], s[1], Math.max(view.k, 1)); } }
+
+// ---- the panel ----
+let same = [], cardRun = 0;
+function choose(p, together, go) {
+  chosen = p; same = (together || []).filter(q => q !== p); follow = false;
+  if (go && p) { const at = spotOf(p); fly(at[0], at[1], Math.max(view.k, here ? 1 : 1.5)); }
+  paint(); drawCard(); markRow(); $("body").scrollTop = p ? 0 : $("body").scrollTop;
+}
+function ticked() { const e = make("span", "tick", "✓"); e.title = t.got; e.setAttribute("role", "img"); e.setAttribute("aria-label", t.got); return e; }
+function group(list, key, title, count, content) { // a heading that folds what is under it; the browser remembers which
+  const b = make("button", "group", ...title, make("small", "", count));
+  const set = () => { b.setAttribute("aria-expanded", String(!folded[key])); content.hidden = !!folded[key]; };
+  b.onclick = () => { folded[key] = !folded[key]; keep(); set(); if (key.startsWith("zone")) drawAll(); };
+  set(); list.append(make("h2", "", b), content);
+}
+function row(p) {
+  const text = make("span", "", make("b", "", placeTitle(p)), make("small", "", here ? t.kinds[p.kind] : placeWhere(p))), b = make("button", "row" + (p.got ? " got" : ""), icon(placeIcon(p)), text);
+  if (p.got) b.append(ticked());
+  b.dataset.place = p.id; b.onclick = () => choose(p, null, true);
+  return make("li", "", b);
+}
+const markRow = () => document.querySelectorAll(".row").forEach(b => b.setAttribute("aria-current", String(!!chosen && +b.dataset.place === chosen.id)));
+async function roomPicture(box, area, number, marks) {
+  const c = await room(area, number, true), run = cardRun;
+  if (!c) { box.replaceChildren(make("p", "note", t.noPicture)); return; }
+  const k = Math.max(1, Math.min(2, Math.floor(368 / c.width))), out = document.createElement("canvas"), o = out.getContext("2d");
+  out.width = c.width * k; out.height = c.height * k; o.imageSmoothingEnabled = false; o.drawImage(c, 0, 0, out.width, out.height);
+  for (const p of marks) {
+    o.beginPath(); o.arc(p.x * k, p.y * k, 16, 0, 7); o.fillStyle = "#14201bee"; o.fill(); o.lineWidth = 2; o.strokeStyle = p === chosen ? "#fff" : "#e8c465"; o.stroke();
+    const i = icons[placeIcon(p)]; if (i) o.drawImage(i.c, p.x * k - 12, p.y * k - 12);
+    if (p.got) tick(o, p.x * k + 12, p.y * k + 12);
+  }
+  if (pos && pos.game && pos.area === area && pos.room === number) linkMark(o, (pos.x - c.originX) * k, (pos.y - c.originY) * k, true);
+  if (run === cardRun) box.replaceChildren(out);
+}
+function drawCard() {
+  const card = $("card"), p = chosen;
+  card.hidden = !p || tab === "items"; cardRun++;
+  if (card.hidden) return;
+  const x = make("button", "close", "×"); x.setAttribute("aria-label", t.close); x.onclick = () => choose(null);
+  card.replaceChildren(make("div", "top", icon(placeIcon(p), "big"), make("div", "", make("b", "", placeTitle(p)), make("div", "note", placeWhere(p))), x));
+  for (const line of [p.got && t.got, p.fusion && !p.got && t.fusion, p.inside && !here && t.inside]) if (line) card.append(make("div", "note", line));
+  if (here) card.append(button("go", t.onMap, () => open("map", p)));
+  else if (p.inside && p.home) card.append(button("go", t.see, () => open(p.home.hash, p)));
+  if (p.inside && !here) { const box = make("div"); card.append(box); roomPicture(box, p.area, p.room, [p]); }
+  if (same.length) card.append(make("h2", "", t.spot), make("ul", "", ...same.map(row)));
+}
+const button = (cls, text, act) => { const b = make("button", cls, text); b.onclick = act; return b; };
+let hereKey = "";
+function drawHere() { // indoors: the room Link is in, with what is missing in it
+  const inside = playing() && pos && pos.game && !pos.out && tab === "map" && !chosen, box = $("here"), key = inside ? pos.area + "-" + pos.room : "";
+  box.hidden = !inside;
+  if (!inside) { hereKey = ""; return; }
+  if (key !== hereKey) box.replaceChildren(make("h2", "", t.here), ...(linkHome() ? [button("go", t.see, goLink)] : []), make("div"));
+  hereKey = key;
+  roomPicture(box.lastChild, pos.area, pos.room, places.filter(p => p.area === pos.area && p.room === pos.room && visible(p)));
+}
+function drawChips() {
+  $("chips").hidden = tab !== "map";
+  const box = $("chips"), focus = [...box.children].indexOf(document.activeElement);
+  box.replaceChildren(...t.kinds.map((name, kind) => {
+    const all = places.filter(p => p.kind === kind), b = make("button", "", icon(KIND_ICON[kind]), name + (playing() && all.length ? " " + all.filter(p => p.got).length + "/" + all.length : ""));
+    b.setAttribute("aria-pressed", shown[kind]); b.onclick = () => { shown[kind] = !shown[kind]; keep(); drawAll(); };
+    return b;
+  }));
+  const any = shown.some(Boolean), b = make("button", "plain", any ? t.nothing : t.all);
+  b.onclick = () => { shown = shown.map(() => !any); keep(); drawAll(); };
+  box.append(b); if (focus >= 0) box.children[focus].focus();
+}
+function drawList() {
+  const list = $("list"); list.replaceChildren();
+  if (!playing()) { list.append(make("p", "note", t.title)); return; }
+  if (tab === "items") { drawItems(list); return; }
+  if (!data) { list.append(make("p", "note", t.loading)); return; }
+  if (tab === "dungeons") { if (here) drawDungeon(list); else drawDungeons(list); return; }
+  if (tab === "caves") { if (here) drawCave(list); else drawCaves(list); return; }
+  list.append(check(t.found, hideFound, v => { hideFound = v; }));
+  if (!shown.some(Boolean)) list.append(make("p", "note", t.off));
+  shown.forEach((on, kind) => {
+    if (!on) return;
+    const all = places.filter(p => p.kind === kind), rows = all.filter(visible).map(p => [placeWhere(p), p]).sort((a, b) => a[0].localeCompare(b[0]) || a[1].id - b[1].id);
+    group(list, "kind" + kind, [icon(KIND_ICON[kind]), t.kinds[kind]], all.filter(p => p.got).length + " / " + all.length,
+          rows.length ? make("ul", "", ...rows.map(r => row(r[1]))) : make("p", "note", t.complete));
+  });
+  markRow();
+}
+function check(text, value, set) {
+  const box = make("input"); box.type = "checkbox"; box.checked = value; box.onchange = () => { set(box.checked); keep(); drawAll(); };
+  return make("label", "all", box, text);
+}
+function line(name, value, done) { return make("div", done ? "done" : "", make("span", "", name), make("span", "", value)); }
+function entry(picture, title, note, count, done, hash) {
+  const b = make("button", "row" + (done ? " got" : ""), picture, make("span", "", make("b", "", title), make("small", "", note)));
+  b.append(done ? ticked() : make("span", "left", count)); b.onclick = () => open(hash);
+  return make("li", "", b);
+}
+function drawDungeons(list) {
+  list.append(make("ul", "", ...dungeons.map(d => {
+    const all = complete(d), boss = d.fights.find(f => f.boss);
+    const note = [d.clear ? cleared(d) ? t.done : t.undone : "", boss && !cleared(d) ? t.boss + ": " + (beaten(boss) ? t.beaten : t.alive).toLowerCase() : ""].filter(Boolean).join(" · ");
+    return entry(icon(DUNGEON_ICON[d.i], "big"), dungeonName(d), note, tally(d.places), all && cleared(d), d.floors[0].hash);
+  })));
+}
+function placeList(list, from) { // what is left first, then what he has
+  const rows = [...from].sort((a, b) => !!a.got - !!b.got || a.kind - b.kind || a.id - b.id).filter(p => !hideFound || !p.got);
+  if (!from.length) list.append(make("p", "note", t.empty));
+  else list.append(check(t.found, hideFound, v => { hideFound = v; }), rows.length ? make("ul", "", ...rows.map(row)) : make("p", "note", t.complete));
+  markRow();
+}
+function drawDungeon(list) {
+  const d = dungeons.find(d => d.floors.includes(here)), rooms = d.floors.flatMap(f => f.rooms).filter(r => r.visit);
+  list.append(button("back", "‹ " + t.back, () => open("dungeons")), make("div", "title", icon(DUNGEON_ICON[d.i], "big"), dungeonName(d)));
+  const facts = make("div", "facts");
+  if (d.clear) facts.append(line(t.state, cleared(d) ? t.done : t.undone, cleared(d)));
+  for (const f of d.fights.filter(f => f.boss)) facts.append(line(t.boss + ": " + t.fights[f.name], beaten(f) ? t.beaten : t.alive, beaten(f)));
+  facts.append(line(t.taken, tally(d.places), complete(d)));
+  if (rooms.length) { const seen = rooms.filter(r => hasFlag(r.visit)).length; facts.append(line(t.visited, seen + "/" + rooms.length, seen === rooms.length)); }
+  list.append(facts);
+  const small = d.fights.filter(f => !f.boss);
+  if (small.length) group(list, "mini", [t.mini], small.filter(beaten).length + " / " + small.length, make("div", "facts", ...small.map(f => line(t.fights[f.name], beaten(f) ? t.beaten : t.alive, beaten(f)))));
+  if (d.floors.length > 1) list.append(make("h2", "", floorTitle(here)));
+  placeList(list, here.places);
+}
+function drawCaves(list) {
+  caveTitles();
+  list.append(make("p", "note", t.cavesNote), check(t.found, hideFound, v => { hideFound = v; }), check(t.also, showEmpty, v => { showEmpty = v; }));
+  const zones = {};
+  for (const c of caves) (zones[c.region || "?"] = zones[c.region || "?"] || []).push(c);
+  for (const zone of Object.keys(zones).sort((a, b) => a.localeCompare(b))) {
+    const key = "zone" + zone, all = zones[zone].flatMap(c => c.places), rows = zones[zone].filter(caveShown);
+    if (!rows.length) continue;
+    if (folded[key] === undefined) folded[key] = true;
+    group(list, key, [zone], tally(all), make("ul", "", ...(folded[key] ? [] : rows.map(caveRow))));
+  }
+}
+const listed = names => [...new Set(names)].map(n => { const k = names.filter(m => m === n).length; return k > 1 ? n + " (" + k + ")" : n; }).join(", ");
+function caveRow(c) {
+  const next = c.places.find(p => !p.got) || c.places[0];
+  return entry(icon(next ? placeIcon(next) : 0), c.title, next ? listed(c.places.map(placeTitle)) : t.empty, tally(c.places), !!next && complete(c), c.hash);
+}
+function drawCave(list) {
+  caveTitles();
+  list.append(button("back", "‹ " + t.back, () => open("caves")), make("div", "title", here.title), make("p", "note", here.region));
+  placeList(list, here.places);
+}
+function drawItems(list) {
+  for (const [key, slots] of Object.entries(SLOTS)) {
+    const cells = slots.map(slot => {
+      const have = slot.filter(owned), id = have.filter(i => owned(i) === 1).pop() || have.pop();
+      const bottle = id >= 28 && id <= 31 && state.bottles[id - 28], show = bottle || id || slot[0];
+      const e = make("div", "slot" + (id ? "" : " none") + (state.equipped.includes(id) ? " on" : ""), icon(show >= 115 ? 72 : show, "big"), nameOf(show));
+      if (id && key === "carried" && owned(id) === 2) e.append(make("div", "note", t.used));
+      if (id) e.append(ticked());
+      return [!!id, e];
+    });
+    group(list, key, [t[key]], cells.filter(c => c[0]).length + " / " + cells.length, make("div", "slots", ...cells.map(c => c[1])));
+  }
+}
+function drawHeader() {
+  const s = $("status"), hearts = $("hearts"), counts = $("counts");
+  s.className = link === "live" ? "live" : link === "lost" ? "lost" : ""; s.textContent = t[link];
+  hearts.replaceChildren(); counts.replaceChildren();
+  if (!playing()) return;
+  for (let i = 0; i < state.maxHealth / 8; i++) { // the sprite fills the middle of its square
+    const part = Math.min(1, Math.max(0, state.health / 8 - i)), full = icon(95), e = make("span", "", icon(95, "off"), full);
+    full.style.clipPath = "inset(0 " + (71 - part * 42) + "% 0 0)"; full.hidden = !part; hearts.append(e);
+  }
+  const add = (id, text, title) => { const e = make("span", "", icon(id), text); if (title) e.title = title; counts.append(e); };
+  add(99, state.pieces + "/4", t.pieces); add(84, state.rupees + "/" + state.rupeesMax);
+  if (owned(7) || owned(8)) add(7, state.bombs.join("/"));
+  if (owned(9) || owned(10)) add(9, state.arrows.join("/"));
+  add(SHELLS, state.shells);
+}
+function drawWhere() {
+  const region = playing() && pos && pos.game && meta && meta.regions.find(r => r[0] === pos.region);
+  $("where").textContent = playing() && pos && pos.game ? [state.areaName, region && region[5]].filter((v, i, a) => real(v) && a.indexOf(v) === i).join(" · ") : "";
+}
+function labels() {
+  document.documentElement.lang = Object.keys(TEXT).find(k => TEXT[k] === t);
+  for (const [id, key] of [["in", "zoomIn"], ["out", "zoomOut"], ["link", "link"]]) { $(id).title = t[key]; $(id).setAttribute("aria-label", t[key]); }
+  $("link").textContent = "◎";
+  for (const [id, key] of [["tabMap", "map"], ["tabDungeons", "dungeons"], ["tabCaves", "caves"], ["tabItems", "items"]]) { $(id).textContent = t[key]; $(id).setAttribute("aria-selected", String(tab === key)); }
+}
+// Over the plan of a place: its floors, one above the other as they are, and how much of each thing is taken.
+const TALLY = [80, 81, 82, 83, 98, 99]; // map, compass, big key, small keys, hearts; then items, and the rest by kind
+let wholeDungeon = false;
+function refill(box, parts) { // drawn again without losing the focus
+  const focus = [...box.children].indexOf(document.activeElement);
+  box.replaceChildren(...parts); if (focus >= 0 && box.children[focus]) box.children[focus].focus();
+}
+function drawPlan() {
+  const d = here && dungeons.find(d => d.floors.includes(here)), many = !!d && d.floors.length > 1, me = linkHome();
+  $("floors").hidden = !many; $("tally").hidden = !here || !playing();
+  if (many) refill($("floors"), d.floors.map(f => {
+    const all = complete(f), b = make("button", f.places.length && all ? "done" : "", (me && me.one === f ? "◎ " : "") + floorName(f), make("small", "", f.places.length ? (all ? "✓ " : "") + tally(f.places) : "–"));
+    b.setAttribute("aria-pressed", String(f === here)); b.onclick = () => open(f.hash);
+    return b;
+  }));
+  if (!here) return;
+  const kinds = new Map(), whole = many && wholeDungeon;
+  for (const p of whole ? d.places : here.places) {
+    const rank = TALLY.indexOf(p.item), key = rank >= 0 ? rank : p.kind === 1 ? 10 + p.item : 200 + p.kind;
+    if (!kinds.has(key)) kinds.set(key, { icon: key >= 200 ? KIND_ICON[p.kind] : placeIcon(p), name: key >= 200 ? t.kinds[p.kind] : nameOf(p.item), all: [] });
+    kinds.get(key).all.push(p);
+  }
+  const parts = [...kinds].sort((a, b) => a[0] - b[0]).map(([, k]) => {
+    const chip = make("span", complete({ places: k.all }) ? "done" : "", icon(k.icon), tally(k.all));
+    chip.title = k.name; chip.setAttribute("role", "img"); chip.setAttribute("aria-label", k.name + " " + tally(k.all));
+    return chip;
+  });
+  if (many) parts.unshift(button("", (whole ? t.whole : floorTitle(here)) + " ⇄", () => { wholeDungeon = !wholeDungeon; drawPlan(); }));
+  refill($("tally"), parts);
+}
+function drawAll() { labels(); drawHeader(); drawChips(); drawPlan(); drawCard(); drawHere(); drawList(); drawWhere(); paint(); }
+for (const [id, key] of [["tabMap", "map"], ["tabDungeons", "dungeons"], ["tabCaves", "caves"], ["tabItems", "items"]]) $(id).onclick = () => open(key);
+$("in").onclick = () => { flight++; zoomAt(1.6, ...size().map(v => v / 2)); };
+$("out").onclick = () => { flight++; zoomAt(1 / 1.6, ...size().map(v => v / 2)); };
+$("link").onclick = $("where").onclick = goLink;
+
+// ---- the console ----
+const events = new EventSource("/events");
+const on = (name, f) => events.addEventListener(name, e => f(JSON.parse(e.data)));
+events.onopen = () => { link = "live"; drawHeader(); };
+events.onerror = () => { link = "lost"; drawHeader(); };
+on("meta", m => {
+  const first = !meta, other = meta && (meta.version !== m.version || meta.rom !== m.rom);
+  if (other) { location.reload(); return; }
+  meta = m; saturation = m.saturation; levels = levels.map((_, i) => parseInt(m.levels.substr(i * 2, 2), 16)); t = TEXT[LANGS[m.lang]] || TEXT.en;
+  if (first) { loadPlaces(); loadIcons(); loadBackdrop(); }
+  drawAll();
+});
+on("names", m => { m.names.forEach((n, i) => { itemNames[m.from + i] = n; }); if (m.from >= 96) drawAll(); });
+on("places", m => { placeNames = m.names; drawAll(); });
+on("state", s => {
+  if (meta && s.lang !== undefined && s.lang !== meta.lang) { location.reload(); return; } // a game in another language
+  state = s; refresh(); drawAll(); });
+on("position", p => {
+  const first = !pos; pos = p; drawWhere(); drawHere(); paint();
+  const home = linkHome();
+  if (follow && (home ? home.one !== here : here && p.out)) { goLink(); return; } // he went through a door
+  const s = linkSpot();
+  if (s && first && !here) {
+    worldView = { x: s[0], y: s[1], k: Math.max(fit(), 0.6) };
+    if (tab === "map") { Object.assign(view, worldView); limit(); }
+  }
+  else if (s && follow) fly(s[0], s[1], view.k);
+});
+drawAll();
+</script>
+</body>
+</html>
