@@ -5,6 +5,7 @@
 #include "gba/syscall.h"
 #include "item_ids.h"
 #include "kinstone.h"
+#include "object.h"
 #include "port_config.h"
 #include "port_rom.h"
 #include "room.h"
@@ -131,9 +132,42 @@ static unsigned Zones(unsigned area, WebGuidePart* out) {
     return n;
 }
 
+/* Port helpers over ROM data (src/common.c). */
+extern const u8* Port_GetRawPaletteGroupBankData(u32 group, u32 destPaletteNum, u32* outNumColors);
+extern void* sub_080AD8F0(u32 sprite, u32 frame);
+extern const ObjectDefinition gObjectDefinitions[];
+extern const ObjectDefinition gObjectDefinitions_eu[];
+extern u32 gFixedTypeGfxData[];
+
+enum { FIELD_PALETTES = 11 }; /* what the game keeps in the first six OBJ palettes while playing */
+
+static const ObjectDefinition* Definition(unsigned object) {
+    return &(gRomRegion == ROM_REGION_EU ? gObjectDefinitions_eu : gObjectDefinitions)[object];
+}
+
+/* The tree over a Minish hole (TREE_HIDING_PORTAL, src/object/treeHidingPortal.c): its tiles, its palette and its
+ * one piece: 64x64, not flipped, with a fixed object palette (0x31, src/affine.c). */
+static unsigned Tree(WebGuidePart* out) {
+    const ObjectDefinition* def = Definition(TREE_HIDING_PORTAL);
+    if (def->bitfield.type != 1 || def->bitfield.gfx_type != 0) return 0;
+    const uint32_t entry = gFixedTypeGfxData[def->bitfield.gfx];
+    const u8* pieces = sub_080AD8F0(def->data.sprite.spriteIndex, 0);
+    if (pieces == NULL || pieces[0] != 1 || (pieces[3] & 0xFD) != 0x31) return 0;
+    u32 colours = 0;
+    const u8* palette = Port_GetRawPaletteGroupBankData(FIELD_PALETTES, 16u + (pieces[5] >> 4), &colours);
+    unsigned n = 0;
+    if (palette == NULL || colours < 16 ||
+        !Add(out, &n, gRomOffsets->gfxAndPalettes + (entry & 0xFFFFFC), 0x06010000u, ((entry >> 24) & 0x7F) * 0x200,
+             (entry & 1) != 0)) return 0;
+    out[n++] = (WebGuidePart){ palette, 0x05000000u, 32, 32, false };
+    out[n++] = (WebGuidePart){ pieces, 0, 6, 6, false };
+    return n;
+}
+
 unsigned WebGuideRom_Parts(WebGuideGfx what, unsigned area, unsigned index, WebGuidePart out[WEB_GUIDE_PARTS]) {
     if (gRomOffsets == NULL || area >= AREAS || index >= ROOMS) return 0;
     if (what == WEB_GUIDE_ZONES) return Zones(area, out);
+    if (what == WEB_GUIDE_TREE) return Tree(out);
     unsigned n = 0;
     if (what == WEB_GUIDE_COMMON) return AddPalettes(out, &n, 11) && AddPalettes(out, &n, 12) ? n : 0;
     uint32_t chain = 0;
@@ -166,16 +200,11 @@ unsigned WebGuideRom_Parts(WebGuideGfx what, unsigned area, unsigned index, WebG
 /* ---- icons ---- */
 
 /* Port helpers over ROM data (src/common.c, src/affine.c, port_asset_stubs_3ds.c). */
-extern const u8* Port_GetRawPaletteGroupBankData(u32 group, u32 destPaletteNum, u32* outNumColors);
 extern const u8* Port_GetRawGfxSpanForVramLang(u32 group, u32 vramAddr, u32 numBytes, u32 saveLanguage);
 extern u32 Port_GetKinstonePieceTiles(u32 gfxOffset, u8* out, u32 outBytes);
 extern const u8* Port_GetSpriteAnimationData(u16 spriteIndex, u32 animIndex);
 extern const u8* Port_GetDirectSpriteFrame(u32 spriteIndex, u32 frameIndex, u32* outMaxPieces);
-extern void* sub_080AD8F0(u32 sprite, u32 frame);
-extern const ObjectDefinition gObjectDefinitions[];
-extern const ObjectDefinition gObjectDefinitions_eu[];
 extern const KinstoneWorldEvent gKinstoneWorldEvents_eu[];
-extern u32 gFixedTypeGfxData[];
 
 enum {
     TILE = 32,
@@ -183,7 +212,6 @@ enum {
     SHEET_TILES = 32,
     CANVAS = 48,
     ORIGIN = 24,
-    FIELD_PALETTES = 11,       /* what the game keeps in the first six OBJ palettes while playing */
     FIELD_OBJ_TILES = 23,      /* and the gfx group of the tiles always loaded */
     KINSTONE_PALETTES = 204,
     OWN_PALETTES = 0x16,       /* object palettes from here on are loaded for the object alone */
@@ -220,8 +248,7 @@ static void Piece(Canvas* v, int x, int y, unsigned w, unsigned h, unsigned tile
 static void DrawItem(Canvas* v, unsigned item) {
     static const u8 kW[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
     static const u8 kH[3][4] = { { 8, 16, 32, 64 }, { 8, 8, 16, 32 }, { 16, 32, 32, 64 } };
-    const ObjectDefinition* def =
-        &(gRomRegion == ROM_REGION_EU ? gObjectDefinitions_eu : gObjectDefinitions)[0].data.definition[item];
+    const ObjectDefinition* def = &Definition(GROUND_ITEM)->data.definition[item];
     if (def->bitfield.type == 0) return;
     const u16 sprite = def->data.sprite.spriteIndex;
     const SpritePtr* ptr = Port_GetSpritePtr(sprite);

@@ -29,7 +29,10 @@ typedef enum {
     /* No index. The tiles the town and the Minish village load by where Link is: the regions (dest 0, u16: set, x, y,
      * width, height; 0xFF ends each list), then each set: a mark with no bytes (dest 1 + the set) and its pieces. */
     WEB_GUIDE_ZONES,
-    WEB_GUIDE_COMMON /* no area or index. The palettes every room starts from (LoadGfxGroups) */
+    WEB_GUIDE_COMMON, /* no area or index. The palettes every room starts from (LoadGfxGroups) */
+    /* No area or index. The tree object that hides a Minish hole: its tiles, its palette and its piece as the ROM
+     * has it (dest 0: count, then x, y, shape|size|flips, tile). */
+    WEB_GUIDE_TREE
 } WebGuideGfx;
 
 /* The number of pieces, 0 when the ROM has no such data. */
