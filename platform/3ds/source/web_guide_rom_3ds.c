@@ -169,6 +169,7 @@ extern const u8* Port_GetRawPaletteGroupBankData(u32 group, u32 destPaletteNum, 
 extern const u8* Port_GetRawGfxSpanForVramLang(u32 group, u32 vramAddr, u32 numBytes, u32 saveLanguage);
 extern u32 Port_GetKinstonePieceTiles(u32 gfxOffset, u8* out, u32 outBytes);
 extern const u8* Port_GetSpriteAnimationData(u16 spriteIndex, u32 animIndex);
+extern const u8* Port_GetDirectSpriteFrame(u32 spriteIndex, u32 frameIndex, u32* outMaxPieces);
 extern void* sub_080AD8F0(u32 sprite, u32 frame);
 extern const ObjectDefinition gObjectDefinitions[];
 extern const ObjectDefinition gObjectDefinitions_eu[];
@@ -284,6 +285,24 @@ static void DrawKinstone(Canvas* v, unsigned id) {
     if (palette != NULL && v->bytes != 0) Piece(v, 8, 8, 32, 32, 0, palette, false, false);
 }
 
+/* Link's face as the pause map draws it (sub_080A6378: frame 0x59; port_second_screen_worldmap.c). */
+static void DrawLink(Canvas* v) {
+    static const u8 kTileGroups[] = { 94, 129, 86, 16, 23 }, kPaletteGroups[] = { 185, 181, 12, 11 };
+    u32 pieces = 0, colours = 0;
+    const u8* frame = Port_GetDirectSpriteFrame(gRomRegion == ROM_REGION_EU ? 0x1FA : 0x1FB, 0x59, &pieces);
+    if (frame == NULL || pieces == 0 || frame[0] != 1 || frame[3] >> 4 != 1) return; /* one 16x16 object */
+    const u8* p = frame + 1;
+    const unsigned tile = p[3] | (p[4] & 3u) << 8;
+    const u8* palette = NULL;
+    v->bytes = 4 * TILE;
+    for (unsigned i = 0; v->tiles == NULL && i < sizeof(kTileGroups); ++i)
+        v->tiles = Port_GetRawGfxSpanForVramLang(kTileGroups[i], 0x06010000u + tile * TILE, v->bytes, 1);
+    for (unsigned i = 0; (palette == NULL || colours < 16) && i < sizeof(kPaletteGroups); ++i)
+        palette = Port_GetRawPaletteGroupBankData(kPaletteGroups[i], 16u + (p[4] >> 4), &colours);
+    if (v->tiles != NULL && palette != NULL && colours >= 16)
+        Piece(v, 16, 16, 16, 16, 0, palette, (p[2] & 4) != 0, (p[2] & 8) != 0);
+}
+
 void WebGuideRom_Icon(unsigned index, uint16_t out[WEB_GUIDE_ICON_SIZE * WEB_GUIDE_ICON_SIZE]) {
     static Canvas v; /* one thread at a time: the web guide's */
     memset(&v, 0, sizeof(v));
@@ -291,6 +310,8 @@ void WebGuideRom_Icon(unsigned index, uint16_t out[WEB_GUIDE_ICON_SIZE * WEB_GUI
     if (gRomData == NULL || gRomOffsets == NULL) return;
     if (index < WEB_GUIDE_KINSTONES) {
         if (index <= ITEM_SKILL_LONG_SPIN) DrawItem(&v, index);
+    } else if (index == WEB_GUIDE_LINK) {
+        DrawLink(&v);
     } else {
         DrawKinstone(&v, WEB_GUIDE_KINSTONE_FIRST + index - WEB_GUIDE_KINSTONES);
     }

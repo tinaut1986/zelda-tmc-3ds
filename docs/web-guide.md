@@ -3,7 +3,8 @@
 OPTIONS -> SYSTEM -> WEB GUIDE (`web_guide=0|1` in `tmc3ds.ini`, off by default). While it is on the cell shows
 an address such as `192.168.1.50:8080`; a browser on the same network that opens it sees the game in progress: all of
 Hyrule drawn with the game's own graphics, Link on it, and a marker for every heart, item, sword skill, kinstone, shells
-chest, rupee chest and dungeon item not taken yet. Each kind can be shown or hidden, or all at once. The "Missing" list
+chest, rupee chest and dungeon item; those already taken carry a green check, and a box hides them. Each kind can be
+shown or hidden, or all at once. The "To find" list, in groups that fold,
 flies the map to the spot of what is clicked; for something inside a cave or a house the map marks the entrance and a
 card shows the room with the item in it. The "Inventory" tab has the items owned. Texts are Spanish or English; the item
 and region names come from the ROM, in the save's language.
@@ -21,7 +22,7 @@ The game thread only runs `WebGuide_Tick` (the switch): the data is the snapshot
 |---|---|
 | `/` | `romfs:/web/index.html`, ~36 KB, no outside resources |
 | `/places` | the list of places of the ROM's region, `romfs:/web/places-usa.json` or `places-eu.json`, ~22 KB (below) |
-| `/icons` | 146 icons of 24x24 RGBA5551 from the ROM: items 0-127, then the kinstone pieces 101-118 |
+| `/icons` | 147 icons of 24x24 RGBA5551 from the ROM: items 0-127, the kinstone pieces 101-118 and Link's face (the pause map's marker) |
 | `/gfx/room/A/R` | a room's map (area A, room R), as pieces |
 | `/gfx/tiles/A/SET` | a tile set and its palettes, as pieces |
 | `/gfx/meta/A` | an area's metatiles, as pieces |

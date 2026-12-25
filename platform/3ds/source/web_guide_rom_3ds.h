@@ -10,7 +10,8 @@ enum {
     WEB_GUIDE_ICON_SIZE = 24,
     WEB_GUIDE_KINSTONES = 128,       /* icons before this: the item of that number; from it on, the kinstone pieces */
     WEB_GUIDE_KINSTONE_FIRST = 101,  /* the first piece's number in the game */
-    WEB_GUIDE_ICONS = WEB_GUIDE_KINSTONES + 18,
+    WEB_GUIDE_LINK = WEB_GUIDE_KINSTONES + 18, /* Link's face, his marker on the pause map */
+    WEB_GUIDE_ICONS,
 };
 
 /* One piece: where the GBA would load it (0x05000000 on: palettes), the bytes it holds once unpacked, and the bytes

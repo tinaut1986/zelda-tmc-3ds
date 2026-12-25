@@ -43,7 +43,7 @@ nav button[aria-selected=true] { color:var(--ink); border-color:var(--gold); }
 #body { overflow:auto; flex:1; padding:12px 16px 24px; }
 .icon { width:24px; height:24px; flex:none; display:inline-block; image-rendering:pixelated; background-size:100% 100%; }
 .big { width:48px; height:48px; }
-h2 { font-size:16px; margin:18px 0 6px; display:flex; align-items:center; gap:8px; }
+h2 { font-size:16px; margin:10px 0 4px; display:flex; align-items:center; gap:8px; }
 h2 small { margin-left:auto; color:var(--dim); font-weight:400; font-variant-numeric:tabular-nums; }
 ul { list-style:none; margin:0; padding:0; }
 .row { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:6px 8px; border-radius:6px; }
@@ -51,8 +51,14 @@ ul { list-style:none; margin:0; padding:0; }
 .row[aria-current=true] { background:var(--raise); box-shadow:inset 3px 0 var(--gold); }
 .row b { font-weight:500; display:block; }
 .row small, .note { color:var(--dim); font-size:14px; }
-.row.got { opacity:.55; }
-.row .tick { margin-left:auto; color:var(--good); }
+.row.got b { color:var(--dim); }
+.tick { margin-left:auto; flex:none; width:22px; height:22px; border-radius:11px; background:#2f8f46; color:#fff; font-size:14px; line-height:22px; text-align:center; }
+.slot { position:relative; }
+.slot .tick { position:absolute; right:4px; top:4px; width:18px; height:18px; line-height:18px; font-size:12px; }
+.group { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; font-weight:600; }
+.group::before { content:""; width:8px; height:8px; margin:0 4px; border:solid var(--dim); border-width:0 2px 2px 0; transform:rotate(45deg); }
+.group[aria-expanded=false]::before { transform:rotate(-45deg); }
+.group:hover { background:var(--raise); border-radius:6px; }
 label.all { display:flex; gap:8px; align-items:center; min-height:40px; }
 #card { background:var(--raise); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:8px; }
 #card .top { display:flex; gap:12px; align-items:center; }
@@ -90,16 +96,16 @@ label.all { display:flex; gap:8px; align-items:center; min-height:40px; }
 // The console only sends data (docs/web-guide.md): the save, the lists of places and the ROM's own graphics, packed as
 // the game stores them. Everything shown is unpacked and drawn here.
 const TEXT = {
-  en: { connecting:"Connecting…", live:"Connected to the console", lost:"Connection lost, trying again…", title:"Load a game on the console to see what is missing.",
-        missing:"Missing", items:"Inventory", all:"Show all", nothing:"Hide all", found:"Show what you already have too", complete:"Nothing missing here.", loading:"Loading...",
+  en: { connecting:"Connecting…", live:"Connected to the console", lost:"Connection lost, trying again…", title:"Load a game on the console to see what there is to find.",
+        missing:"To find", items:"Inventory", all:"Show all", nothing:"Hide all", found:"Hide what you already have", complete:"Nothing missing here.", loading:"Loading...",
         own:{ 112:"Butterfly: faster arrows", 113:"Butterfly: faster digging", 114:"Butterfly: faster swimming",
               115:"Faster spin attack charge", 116:"Faster split", 117:"Longer great spin attack" },
         off:"All the types are hidden. Pick one above the map.", fusion:"Appears after fusing kinstones", inside:"Inside. The map shows the way in.", noPicture:"This room has no picture.",
         got:"You have it", here:"You are here", spot:"In the same place", close:"Close", zoomIn:"Zoom in", zoomOut:"Zoom out", link:"Go to Link", unknown:"Item",
         kinds:["Hearts","Items","Sword techniques","Kinstones","Shells","Rupees","Dungeons"], kin:["gold kinstone","red kinstone","blue kinstone","green kinstone"],
         gear:"Items", quest:"Elements and gear", skills:"Sword techniques", carried:"Quest items", used:"handed over", pieces:"Pieces of heart" },
-  es: { connecting:"Conectando…", live:"Conectado a la consola", lost:"Conexión perdida, reintentando…", title:"Carga una partida en la consola para ver lo que falta.",
-        missing:"Lo que falta", items:"Inventario", all:"Mostrar todo", nothing:"Quitar todo", found:"Ver también lo que ya tienes", complete:"Aquí no falta nada.", loading:"Cargando...",
+  es: { connecting:"Conectando…", live:"Conectado a la consola", lost:"Conexión perdida, reintentando…", title:"Carga una partida en la consola para ver lo que hay por encontrar.",
+        missing:"Por encontrar", items:"Inventario", all:"Mostrar todo", nothing:"Quitar todo", found:"Ocultar lo que ya tienes", complete:"Aquí no falta nada.", loading:"Cargando...",
         own:{ 112:"Mariposa: flechas más rápidas", 113:"Mariposa: cavar más rápido", 114:"Mariposa: nadar más rápido",
               115:"Carga más rápida del ataque circular", 116:"División más rápida", 117:"Gran ataque circular más largo" },
         off:"Todos los tipos están ocultos. Elige uno encima del mapa.", fusion:"Aparece al fusionar piedras de la suerte", inside:"Está dentro. El mapa marca la entrada.", noPicture:"Esta sala no tiene imagen.",
@@ -108,7 +114,7 @@ const TEXT = {
         gear:"Objetos", quest:"Elementos y equipo", skills:"Técnicas de espada", carried:"Objetos de misión", used:"entregado", pieces:"Trozos de corazón" }
 };
 const KIND_ICON = [99, 1, 72, 128 + 13, 63, 84, 83];
-const [KINSTONE, SHELLS] = [92, 63];
+const [KINSTONE, SHELLS, LINK] = [92, 63, 146]; // LINK: the icon after the kinstone pieces, his face
 const BETTER = { 7:8, 9:10, 11:12, 13:14, 15:16 };  // an item the game replaces by a better one
 // Item ids (include/item_ids.h); a list is one slot whose later items replace the earlier ones.
 const SLOTS = {
@@ -127,8 +133,8 @@ let meta = null, state = null, pos = null, link = "connecting", tab = "missing",
 const itemNames = [];
 let placeNames = [];
 const saved = (() => { try { return JSON.parse(localStorage.getItem("guide")) || {}; } catch { return {}; } })();
-let shown = saved.shown || [true, true, true, false, false, false, false], withFound = !!saved.withFound;
-const keep = () => { try { localStorage.setItem("guide", JSON.stringify({ shown, withFound })); } catch {} };
+let shown = saved.shown || [true, true, true, false, false, false, false], hideFound = !!saved.hideFound, folded = saved.folded || {};
+const keep = () => { try { localStorage.setItem("guide", JSON.stringify({ shown, hideFound, folded })); } catch {} };
 const playing = () => !!(state && state.game);
 
 // ---- requests: the console serves few connections, so two at a time and patience ----
@@ -328,7 +334,7 @@ function placeWhere(p) {
 function refresh() { // which ones are already taken
   if (playing()) for (const p of places) p.got = !!(p.flag ? hasFlag(p.flag) : owned(p.own) || BETTER[p.own] && owned(BETTER[p.own]));
 }
-const visible = p => shown[p.kind] && (withFound || !p.got);
+const visible = p => shown[p.kind] && (!hideFound || !p.got);
 
 // ---- the map ----
 const canvas = $("map"), g = canvas.getContext("2d");
@@ -386,8 +392,18 @@ function badge(x, y, r, on) {
   g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = "#14201bee"; g.fill();
   g.lineWidth = on ? 3 : 1.5; g.strokeStyle = on ? "#fff" : "#e8c465"; g.stroke();
 }
-function linkMark(c, x, y, solid) {
-  c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = solid ? "#39b54a" : "#39b54a88"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke();
+function linkMark(c, x, y, exact) { // his face as on the pause map; see-through where only the entrance is known
+  const i = icons[LINK];
+  c.save(); if (!exact) c.globalAlpha = 0.7;
+  if (i) {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(i.c, x - 24, y - 24, 48, 48);
+  } else { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = "#39b54a"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#fff"; c.stroke(); }
+  c.restore();
+}
+function tick(c, x, y) { // a green check: already taken
+  c.beginPath(); c.arc(x, y, 8, 0, 7); c.fillStyle = "#2f8f46"; c.fill(); c.lineWidth = 1.5; c.strokeStyle = "#fff"; c.stroke();
+  c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x - 1, y + 3); c.lineTo(x + 4, y - 3); c.lineWidth = 2; c.stroke();
 }
 function draw() {
   dirty = false;
@@ -421,7 +437,8 @@ function draw() {
   g.imageSmoothingEnabled = false;
   for (const c of clusters) {
     const p = c.all.includes(chosen) ? chosen : c.all[0], on = p === chosen, i = icons[placeIcon(p)];
-    g.globalAlpha = c.all.every(q => q.got) ? 0.5 : 1;
+    const got = c.all.every(q => q.got);
+    g.globalAlpha = got ? 0.75 : 1;
     badge(c.x, c.y, on ? 19 : 15, on);
     if (i) { const s = on ? 32 : 24; g.drawImage(i.c, c.x - s / 2, c.y - s / 2, s, s); }
     if (c.all.length > 1) {
@@ -431,6 +448,7 @@ function draw() {
       g.fillStyle = "#14201b"; g.fillText(n, c.x + 6 + bw / 2, c.y - 12);
     }
     g.globalAlpha = 1;
+    if (got) tick(g, c.x + 11, c.y + 11);
   }
   const me = linkSpot();
   if (me) { const [x, y] = toScreen(me[0], me[1]); linkMark(g, x, y, me[2]); }
@@ -483,9 +501,16 @@ function choose(p, together, go) {
   if (go && p) fly(p.wx, p.wy, Math.max(view.k, 1.5));
   paint(); drawCard(); markRow(); $("body").scrollTop = p ? 0 : $("body").scrollTop;
 }
+function ticked() { const e = make("span", "tick", "✓"); e.title = t.got; e.setAttribute("role", "img"); e.setAttribute("aria-label", t.got); return e; }
+function group(list, key, title, count, content) { // a heading that folds what is under it; the browser remembers which
+  const b = make("button", "group", ...title, make("small", "", count));
+  const set = () => { b.setAttribute("aria-expanded", String(!folded[key])); content.hidden = !!folded[key]; };
+  b.onclick = () => { folded[key] = !folded[key]; keep(); set(); };
+  set(); list.append(make("h2", "", b), content);
+}
 function row(p) {
   const text = make("span", "", make("b", "", placeTitle(p)), make("small", "", placeWhere(p))), b = make("button", "row" + (p.got ? " got" : ""), icon(placeIcon(p)), text);
-  if (p.got) b.append(make("span", "tick", "✓"));
+  if (p.got) b.append(ticked());
   b.dataset.place = p.id; b.onclick = () => choose(p, null, true);
   return make("li", "", b);
 }
@@ -498,6 +523,7 @@ async function roomPicture(box, area, number, marks) {
   for (const p of marks) {
     o.beginPath(); o.arc(p.x * k, p.y * k, 16, 0, 7); o.fillStyle = "#14201bee"; o.fill(); o.lineWidth = 2; o.strokeStyle = p === chosen ? "#fff" : "#e8c465"; o.stroke();
     const i = icons[placeIcon(p)]; if (i) o.drawImage(i.c, p.x * k - 12, p.y * k - 12);
+    if (p.got) tick(o, p.x * k + 12, p.y * k + 12);
   }
   if (pos && pos.game && pos.area === area && pos.room === number) linkMark(o, (pos.x - c.originX) * k, (pos.y - c.originY) * k, true);
   if (run === cardRun) box.replaceChildren(out);
@@ -538,14 +564,14 @@ function drawList() {
   if (tab === "items") { drawItems(list); return; }
   if (!data) { list.append(make("p", "note", t.loading)); return; }
   const box = make("input"), label = make("label", "all", box, t.found);
-  box.type = "checkbox"; box.checked = withFound; box.onchange = () => { withFound = box.checked; keep(); drawAll(); };
+  box.type = "checkbox"; box.checked = hideFound; box.onchange = () => { hideFound = box.checked; keep(); drawAll(); };
   list.append(label);
   if (!shown.some(Boolean)) list.append(make("p", "note", t.off));
   shown.forEach((on, kind) => {
     if (!on) return;
     const all = places.filter(p => p.kind === kind), rows = all.filter(visible).map(p => [placeWhere(p), p]).sort((a, b) => a[0].localeCompare(b[0]) || a[1].id - b[1].id);
-    list.append(make("h2", "", icon(KIND_ICON[kind]), t.kinds[kind], make("small", "", all.filter(p => p.got).length + " / " + all.length)));
-    list.append(rows.length ? make("ul", "", ...rows.map(r => row(r[1]))) : make("p", "note", t.complete));
+    group(list, "kind" + kind, [icon(KIND_ICON[kind]), t.kinds[kind]], all.filter(p => p.got).length + " / " + all.length,
+          rows.length ? make("ul", "", ...rows.map(r => row(r[1]))) : make("p", "note", t.complete));
   });
   markRow();
 }
@@ -556,9 +582,10 @@ function drawItems(list) {
       const bottle = id >= 28 && id <= 31 && state.bottles[id - 28], show = bottle || id || slot[0];
       const e = make("div", "slot" + (id ? "" : " none") + (state.equipped.includes(id) ? " on" : ""), icon(show >= 115 ? 72 : show, "big"), nameOf(show));
       if (id && key === "carried" && owned(id) === 2) e.append(make("div", "note", t.used));
+      if (id) e.append(ticked());
       return [!!id, e];
     });
-    list.append(make("h2", "", t[key], make("small", "", cells.filter(c => c[0]).length + " / " + cells.length)), make("div", "slots", ...cells.map(c => c[1])));
+    group(list, key, [t[key]], cells.filter(c => c[0]).length + " / " + cells.length, make("div", "slots", ...cells.map(c => c[1])));
   }
 }
 function drawHeader() {
