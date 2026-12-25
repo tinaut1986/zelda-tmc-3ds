@@ -40,6 +40,8 @@ The game is the open-source decompilation of the original, running on a native e
   screen.
 * Bottom screen with live map, dungeon information, quest status, item touch controls, themes
   and settings; its own text follows the language chosen in-game (EN/FR/DE/ES/IT), or Russian with the Russian fan translation of the USA ROM.
+* **Web guide**: a map of all Hyrule and every dungeon with what you still have to find, served by the
+  console to the browser of a phone or PC ([below](#web-guide)).
 * **Save states** (STATES tab), independent of the build.
 * **RetroAchievements** (trophy tab, softcore): see
   [docs/retroachievements.md](docs/retroachievements.md).
@@ -86,6 +88,41 @@ Taken on an Old 2DS (the game's text in Spanish: the save's language).
   &nbsp;
   <img src="docs/images/bottom_states.png" alt="Bottom screen, save states" width="270">
 </p>
+
+## Web guide
+
+The console can serve an interactive guide of the game you are playing, in the spirit of the *Zelda Notes* app, to any
+browser on the same network: a phone next to you or a PC. Nothing is installed on them.
+
+1. Turn on **OPTIONS > SYSTEM > WEB GUIDE** on the bottom screen (it is off by default).
+2. Open the address the cell shows, such as `192.168.1.50:8080`, in the browser.
+
+<p align="center">
+  <img src="docs/images/web_map.png" alt="Web guide: the map of Hyrule with what is left to find" width="820">
+</p>
+
+* **Map**: all of Hyrule with Link on it, live, and every heart, item, sword skill, kinstone, shell and rupee chest.
+  What you already have carries a check, and can be hidden.
+* **Dungeons**: each one floor by floor, with its chests, keys, mini-bosses and boss, and the rooms you have visited.
+* **Indoors**: some 200 caves, houses and Minish holes seen from inside.
+* **Inventory**: the items you own.
+
+<p align="center">
+  <img src="docs/images/web_dungeon.png" alt="Web guide: a floor of the Temple of Droplets" width="405">
+  &nbsp;
+  <img src="docs/images/web_indoors.png" alt="Web guide: a Minish cave from inside" width="405">
+</p>
+
+<p align="center">
+  <img src="docs/images/web_inventory.png" alt="Web guide: the inventory" width="405">
+  &nbsp;
+  <img src="docs/images/web_phone.png" alt="Web guide on a phone: the map and a dungeon" width="300">
+</p>
+
+It is in the game's language (English, French, German, Spanish or Italian), or in Russian with the Russian fan
+translation. The graphics are read from your own ROM and drawn by the browser, so it costs the console little and works on
+the Old 3DS and 2DS too. It only reads the game and never changes it, but it has no password: anyone on your network can
+open it while it is on. How it works: [docs/web-guide.md](docs/web-guide.md).
 
 ## Widescreen and generative AI
 
@@ -178,6 +215,8 @@ local use). The build does not include or embed a ROM. Contributor and workflow 
 * [Raekwon1603/tmc-android](https://github.com/Raekwon1603/tmc-android): Android packaging and platform work behind the dual-screen fork
 * [zeldaret/tmc](https://github.com/zeldaret/tmc): original decompilation
 * [EstebanPdN](https://github.com/EstebanPdN/zelda-tmc-3ds): the original Nintendo 3DS port this one is forked from
+* [bheppe](https://github.com/bheppe) (stereoscopic 3D of the world), [eduhbarb](https://github.com/eduhbarb) (colour grade
+  and turbo button) and [rogazrok](https://github.com/rogazrok) (Russian bottom screen): contributions to this port
 * [ipatix/agbplay](https://github.com/ipatix/agbplay): the m4a music engine
 * [rcheevos](https://github.com/RetroAchievements/rcheevos): the RetroAchievements client
 
