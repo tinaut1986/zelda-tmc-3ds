@@ -4,10 +4,19 @@ OPTIONS -> SYSTEM -> WEB GUIDE (`web_guide=0|1` in `tmc3ds.ini`, off by default)
 an address such as `192.168.1.50:8080`; a browser on the same network that opens it sees the game in progress: all of
 Hyrule drawn with the game's own graphics, Link on it, and a marker for every heart, item, sword skill, kinstone, shells
 chest, rupee chest and dungeon item; those already taken carry a green check, and a box hides them. Each kind can be
-shown or hidden, or all at once. The "To find" list, in groups that fold,
-flies the map to the spot of what is clicked; for something inside a cave or a house the map marks the entrance and a
-card shows the room with the item in it. The "Inventory" tab has the items owned. Texts are Spanish or English; the item
-and region names come from the ROM, in the save's language.
+shown or hidden, or all at once. Texts are Spanish or English; the item and region names come from the ROM, in the save's
+language. Four sections, each with its own address, so the browser's back button works:
+
+| Section | Address | What it has |
+|---|---|---|
+| Map | `#map` | The list of what is missing, in groups that fold; a click flies the map to it. For something inside, the map marks the entrance, a card shows the room and "See it from inside" opens the place. |
+| Dungeons | `#dungeons`, `#dungeons/1/0` (dungeon, floor) | The six dungeons and the Royal Crypt: completed or not, things found. Each one: its boss and mini-bosses, rooms visited, and floor by floor its whole plan with everything marked, fights included. |
+| Indoors | `#caves`, `#caves/12` | Some 200 caves, houses, Minish holes and the like, by region; each opens as one picture of its rooms. Those with nothing to find are behind a box. |
+| Inventory | `#items` | The items owned. |
+
+The rooms of a place are only downloaded when it is opened. The button with the target, or the name of the place at the
+bottom left, goes to where Link is: the floor or cave he is in, with his face on it, and from then on the page follows him
+through doors until the map is moved by hand.
 
 It is read only: it answers `GET` and nothing a browser sends changes the game. There is no password, so anyone on
 the same network can open it while it is on.
@@ -20,8 +29,8 @@ The game thread only runs `WebGuide_Tick` (the switch): the data is the snapshot
 
 | Request | Answer |
 |---|---|
-| `/` | `romfs:/web/index.html`, ~36 KB, no outside resources |
-| `/places` | the list of places of the ROM's region, `romfs:/web/places-usa.json` or `places-eu.json`, ~22 KB (below) |
+| `/` | `romfs:/web/index.html`, ~55 KB, no outside resources |
+| `/places` | the list of places of the ROM's region, `romfs:/web/places-usa.json` or `places-eu.json`, ~45 KB (below) |
 | `/icons` | 147 icons of 24x24 RGBA5551 from the ROM: items 0-127, the kinstone pieces 101-118 and Link's face (the pause map's marker) |
 | `/gfx/room/A/R` | a room's map (area A, room R), as pieces |
 | `/gfx/tiles/A/SET` | a tile set and its palettes, as pieces |
@@ -48,6 +57,12 @@ after losing the Wi-Fi.
 art or text), so they ship with the app; run it again if `data/map` or the gifts listed in it change. `--check ROM`
 compares the chests, items and rooms with a ROM: Europe matches (415 chests and items); there was no USA ROM to check.
 A place counts as taken by the save's own flag, or by the inventory for what has no flag.
+
+The files also have what the page shows from inside. The dungeons' floors are the game's own (`gDungeonLayouts`,
+`src/common.c`): rooms at their place in the area, `map_y % 0x800`. A room counts as visited by the flag its
+`ROOM_VISIT_MARKER` sets, the one the game's dungeon map uses. A dungeon is completed by its `LVn_CLEAR` flag (`ENDING` for
+Dark Hyrule Castle), a fight is won by its own flag, and a boss also by the dungeon's. The other interiors are the rooms
+of an area joined by doors or touching each other; `INTERIORS` says what each area is and `DUNGEONS` who is fought where.
 
 ## Cost
 
@@ -86,6 +101,7 @@ The first prototype (map and items only), same console and day; `>25 ms` counts 
 
 - What a place needs (an item, a fusion, a point of the story) is only told for the fusions; the rest is just marked.
 - Rooms are drawn as the ROM has them: what the game adds while playing (doors opened, people, chests) is not in them.
-- The taken marks were only seen changing with one heart piece: no save far into the game was at hand.
-- Indoors the map marks the entrance to the place, not the way through several rooms.
+- The marks were checked with a save in the Cave of Flames (Deepwood Shrine completed): the bosses and the completed mark
+  of the later dungeons, and the ending, were not seen with a real save.
+- The way in marked for a place is one of its entrances, not the way through several rooms.
 - Left for later: quests and the list of kinstone fusions.
