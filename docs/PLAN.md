@@ -69,6 +69,7 @@ Link's house; P4.9 stays open for the rest). Their history is in `git log` and t
 
 | Branch | State |
 |---|---|
+| `feat/web-guide-dungeons` _(open, on the 2DS since 2026-12-25)_ | P2.11: the web guide in sections (map, dungeons, indoors, inventory): every dungeon floor and some 200 caves and houses from inside, what is taken and missing in them, bosses, mini-bosses, rooms visited and completed dungeons, in the five languages of the European ROM and in Russian (seen in Azahar with the Russian ROM). Waits for the owner's check. Not seen with a real save: the bosses after Deepwood Shrine's and the ending. |
 | `feat/web-guide` _(merged into release/v0.4.13 2026-12-25, at the owner's request after using it from a phone with the 2DS)_ | P2.11: OPTIONS -> SYSTEM -> WEB GUIDE serves a page with all of Hyrule in the game's graphics, what is missing marked on it and listed, Link's position and the items (`docs/web-guide.md`, with the 2DS measurements). Still to see: the marks with an advanced save (none has more than one heart piece), a USA ROM, the map's buttons cut off at the left on the owner's phone in landscape. |
 | `feat/turbo-button` _(open, PR #57; built `v0.4.8-dev.5.4+05e721a`, CI green)_ | OPTIONS -> GAME -> TURBO BUTTON (OFF/X/Y, `turbo_button`) and TURBO MODE (HOLD/TOGGLE, `turbo_mode`): hold the button to fast-forward at X2..X5 or latch it with TOGGLE, on both models, C-stick still works; the button is not an item button while assigned and shows a turbo mark. To see: X and Y held and toggled in play and in the pause menu, the GAME group, the bottom sidebar cell and ITEMS marks, an old `tmc3ds.ini` loading as OFF/HOLD. |
 | `feat/pause-wide-view` _(merged into release/v0.4.6 2026-10-25, at the owner's request; seen in Azahar, not on the console)_ | The pause menu at 400x240 (GPU renderer): L and R whole when pressed, the title banner closed on the left, the background made by the game from its own BG3. Still to see on the New 3DS: the three pages, the map page, the save prompt, 3D, the Old 3DS. It raised the linker pins to 0x644000/0x64C000. |
@@ -468,7 +469,9 @@ All of these exist only when `TMC3DS_DEBUG_TOOLS=1`; documented in
   *Spec:* a page on the local network, opened from a PC, showing the game in progress. First part (prototype): the
   position on the map and the items owned, with its cost measured on the Old 3DS. Second part (owner, 2026-12-25: "like
   Zelda Notes"): the game's graphics instead of text, every heart and item missing marked on the map, each kind shown or
-  hidden, and a list that goes to the spot of what is clicked. Later: main and side quests, kinstone fusions. Off by
+  hidden, and a list that goes to the spot of what is clicked. Third part (owner, 2026-12-25): dungeons, caves and the
+  rest from inside, while in them or from outside, with what is taken and missing, dungeons completed and bosses, in tabs
+  and sections that load when opened. Later: main and side quests, kinstone fusions. Off by
   default, read only.
   *Done when:* the owner has used it while playing on the 2DS without noticing it in the game, and decides on the later parts.
 
@@ -1625,3 +1628,6 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
 - **2026-12-25** Web guide graphics (P2.11): the console sends the ROM's own compressed pieces and the browser unpacks and
   draws them, so nothing from the game ships and the console does no extra work. The list of places is generated from the
   decompilation (`tools/web-guide/gen_places.py`) and ships as positions, flags and ids only.
+- **2026-12-25** Web guide from inside (P2.11): the dungeon plans are the game's own map layouts drawn with the real rooms,
+  so nothing is placed by hand; the page asks for a floor's rooms only when it is opened. A boss counts as beaten by its own
+  flag or by the dungeon's, as in the game's map. The shell buried outside its room in the Veil Falls dig cave is left out.

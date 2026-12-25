@@ -81,6 +81,52 @@ GIFTS = [
     (SKILL, "ITEM_SKILL_SWORD_BEAM", "DOJOS", 5, 120, 40, ("item",)),
     (SKILL, "ITEM_SKILL_PERIL_BEAM", "DOJOS", 6, 120, 40, ("item",)),
 ]
+# The dungeons, in the order of gDungeonLayouts (src/common.c) and then the Royal Crypt, which has no map: name of the
+# layouts, areas, the global flag of its element (the one that takes the boss off the game's own map), other areas shown
+# with it, and who is fought: (name in the page, area, room, flags of that area any of which says it was beaten, boss).
+DUNGEONS = [
+    ("DeepwoodShrine", ["DEEPWOOD_SHRINE", "DEEPWOOD_SHRINE_BOSS"], "LV1_CLEAR", [], [
+        ("madderpillar", "DEEPWOOD_SHRINE", "ROOM_DEEPWOOD_SHRINE_MADDERPILLAR", ["LV1_00_00"], 0),
+        ("chuchu", "DEEPWOOD_SHRINE_BOSS", 0, ["LV1_16_UTSUWA"], 1)]),
+    ("CaveOfFlames", ["CAVE_OF_FLAMES", "CAVE_OF_FLAMES_BOSS"], "LV2_CLEAR", [], [
+        ("spinychu", "CAVE_OF_FLAMES", "ROOM_CAVE_OF_FLAMES_SPINY_CHU", ["LV2_01_01"], 0),
+        ("helmasaur", "CAVE_OF_FLAMES", "ROOM_CAVE_OF_FLAMES_HELMASAUR_FIGHT", ["LV2_07_00"], 0),
+        ("gleerok", "CAVE_OF_FLAMES_BOSS", 0, ["LV2_20_UTSUWA"], 1)]),
+    ("FortressOfWinds", ["FORTRESS_OF_WINDS", "FORTRESS_OF_WINDS_TOP"], "LV3_CLEAR", ["OUTER_FORTRESS_OF_WINDS"], [
+        ("darknut", "FORTRESS_OF_WINDS", "ROOM_FORTRESS_OF_WINDS_DARKNUT_ROOM", ["LV3_10_00"], 0),
+        ("eyegore", "FORTRESS_OF_WINDS", "ROOM_FORTRESS_OF_WINDS_DOUBLE_EYEGORE", ["LV3_00_00"], 0),
+        ("mazaal", "FORTRESS_OF_WINDS", "ROOM_FORTRESS_OF_WINDS_MAZAAL", ["LV3_16_BOSSDIE", "LV3_16_GETUTSUWA"], 1)]),
+    ("TempleOfDroplets", ["TEMPLE_OF_DROPLETS"], "LV4_CLEAR", [], [
+        ("scissors", "TEMPLE_OF_DROPLETS", "ROOM_TEMPLE_OF_DROPLETS_SCISSORS_MINIBOSS", ["LV4_05_01"], 0),
+        ("bluechu", "TEMPLE_OF_DROPLETS", "ROOM_TEMPLE_OF_DROPLETS_BLUE_CHU", ["LV4_10_BOSSDIE"], 0),
+        ("madderpillars", "TEMPLE_OF_DROPLETS", "ROOM_TEMPLE_OF_DROPLETS_TWIN_MADDERPILLARS", ["LV4_2c_00"], 0),
+        ("octorok", "TEMPLE_OF_DROPLETS", "ROOM_TEMPLE_OF_DROPLETS_BIG_OCTO", [], 1)]),
+    ("PalaceOfWinds", ["PALACE_OF_WINDS"], "LV5_CLEAR", [], [
+        ("reddarknut", "PALACE_OF_WINDS", "ROOM_PALACE_OF_WINDS_DARKNUT_MINIBOSS", ["LV5_0c_00"], 0),
+        ("gyorg", "PALACE_OF_WINDS", "ROOM_PALACE_OF_WINDS_GYORG_TORNADO", ["LV5_BOSSDIE"], 1)]),
+    ("DarkHyruleCastle", ["DARK_HYRULE_CASTLE"], "ENDING", [], [
+        ("soldiers", "DARK_HYRULE_CASTLE", "ROOM_DARK_HYRULE_CASTLE_2F_BOSS_DOOR", ["LV6_14_00"], 0),
+        ("vaati", "DARK_HYRULE_CASTLE", "ROOM_DARK_HYRULE_CASTLE_3F_TRIPLE_DARKNUT", [], 1)]),
+    (None, ["ROYAL_CRYPT"], None, [], [
+        ("gibdo", "ROYAL_CRYPT", 1, ["LV4_HAKA_01_00"], 0)]),
+]
+# The other indoor areas by what they are (the names are in the page); an area in no list is a cutscene's or unused.
+INTERIORS = {
+    "cave": ["LAKE_WOODS_CAVE", "MELARIS_MINE", "CRENEL_CAVES", "CASTOR_CAVES", "CASTOR_DARKNUT", "GORON_CAVE", "CAVES",
+             "VEIL_FALLS_CAVES"],
+    "dig": ["HYRULE_DIG_CAVES", "DIG_CAVES", "CRENEL_DIG_CAVE", "VEIL_FALLS_DIG_CAVE", "CASTOR_WILDS_DIG_CAVE",
+            "HYLIA_DIG_CAVES"],
+    "minish": ["MINISH_CRACKS", "TOWN_MINISH_HOLES", "CASTLE_GARDEN_MINISH_HOLES", "MINISH_CAVES",
+               "HYRULE_TOWN_MINISH_CAVES", "37"],
+    "village": ["MINISH_VILLAGE"],
+    "path": ["MINISH_PATHS", "CRENEL_MINISH_PATHS"],
+    "house": ["HOUSE_INTERIORS_1", "HOUSE_INTERIORS_2", "HOUSE_INTERIORS_3", "HOUSE_INTERIORS_4"],
+    "minishhouse": ["MINISH_HOUSE_INTERIORS"],
+    "tree": ["TREE_INTERIORS"], "dojo": ["DOJOS"], "fairy": ["GREAT_FAIRIES"], "beanstalk": ["BEANSTALKS"],
+    "statue": ["ARMOS_INTERIORS"], "attic": ["MINISH_RAFTERS"], "tower": ["WIND_TRIBE_TOWER"],
+    "grave": ["ROYAL_VALLEY_GRAVES"], "sewer": ["HYRULE_TOWN_UNDERGROUND"], "fountain": ["GARDEN_FOUNTAINS"],
+    "castle": ["HYRULE_CASTLE", "HYRULE_CASTLE_CELLAR"],
+}
 BUTTERFLIES = ["ITEM_ARROW_BUTTERFLY", "ITEM_DIG_BUTTERFLY", "ITEM_SWIM_BUTTERFLY"]  # world event type 3, by index
 GROUPS = {
     HEART: ["ITEM_HEART_PIECE", "ITEM_HEART_CONTAINER"],
@@ -119,7 +165,7 @@ class Game:
     def __init__(self, tool, region, tmp):
         self.gifts = [g[:7] for g in GIFTS if len(g) == 7 or g[7] == region]
         names = sorted({g[6][2] for g in self.gifts if g[6][0] == "flag" and not g[6][2].startswith("0x")} | set(BANKS) |
-                       {g[3] for g in GIFTS if isinstance(g[3], str)})
+                       {g[3] for g in GIFTS if isinstance(g[3], str)} | dungeon_names())
         objects = []
         for name in ("entity_headers", "room_headers"):
             text = open(os.path.join(ROOT, "data", "map", name + ".s"), encoding="utf-8").read()
@@ -186,6 +232,26 @@ class Game:
                 result[area, room] = struct.unpack_from("<4H", self.data, h)
                 h, room = h + 10, room + 1
         return result
+
+
+def dungeon_layouts():
+    """gDungeonLayouts: {dungeon: [(floor, [(area, ROOM_..., hidden, bank 0x300)])]}."""
+    text = open(os.path.join(ROOT, "src", "common.c"), encoding="utf-8").read()
+    result = collections.defaultdict(list)
+    for name, floor, body in re.findall(r"DungeonLayout gDungeonLayouts_(\w+?)_(B?\dF?)\[\] = \{(.*?)\n\};", text, re.S):
+        rows = re.findall(r"\{\s*AREA_(\w+),\s*(ROOM_\w+),\s*(\d),\s*(\d),", body)
+        result[name].append((floor, [(a, r, int(kind) & 1, int(bank)) for a, r, kind, bank in rows]))
+    return result
+
+
+def dungeon_names():
+    """The rooms and flags of DUNGEONS and gDungeonLayouts, for the compiler to resolve."""
+    names = {row[1] for floors in dungeon_layouts().values() for _, rows in floors for row in rows}
+    for _, _, clear, _, fights in DUNGEONS:
+        names |= {clear} if clear else set()
+        for _, _, room, flags, _ in fights:
+            names |= set(flags) | ({room} if isinstance(room, str) else set())
+    return names
 
 
 def enum(path, hint):
@@ -281,7 +347,9 @@ def entrances(game, rects):
         if key not in world:
             world[key] = at
             queue.append(key)
-    neighbours = collections.defaultdict(set)
+    global LINKED
+    LINKED = collections.defaultdict(set)
+    neighbours = LINKED
     for key, exits in links.items():
         for to_area, to_room, *_ in exits:
             neighbours[key].add((to_area, to_room))
@@ -302,6 +370,7 @@ def entrances(game, rects):
             if to not in world and not on_the_map(to[0], rects):
                 world[to] = world[key]
                 queue.append(to)
+    found = set(world)
     # What is left of a dungeon (reached by a script or a fall) shares its entrance.
     for area, room in rects:
         if (area, room) not in world and not on_the_map(area, rects):
@@ -311,12 +380,120 @@ def entrances(game, rects):
     for area, door in SCRIPTED_DOORS.items():
         for room in by_area[area]:
             world.setdefault((area, room), door if isinstance(door, list) else world[door])
-    return world
+    return world, found
+
+
+def pack(rooms, rects):
+    """Rooms side by side keep their places, separate groups go in rows: [(area, room, x, y)]."""
+    def touch(p, q, gap=0):
+        return p[0] <= q[0] + q[2] - gap and q[0] <= p[0] + p[2] - gap and p[1] <= q[1] + q[3] - gap and q[1] <= p[1] + p[3] - gap
+
+    groups = []
+    for key in rooms:
+        near = [g for g in groups if any(touch(rects[key], rects[k]) for k in g) and
+                not any(touch(rects[key], rects[k], 1) for k in g)]
+        # Joining two groups must not lay one over the other.
+        whole = [k for g in near for k in g]
+        if any(touch(rects[a], rects[b], 1) for i, a in enumerate(whole) for b in whole[:i]):
+            near, whole = near[:1], list(near[0])
+        groups = [g for g in groups if g not in near] + [whole + [key]]
+    out, x, y, tall = [], 0, 0, 0
+    for g in sorted(groups, key=rooms_first(rooms)):
+        x0, y0 = min(rects[k][0] for k in g), min(rects[k][1] for k in g)
+        w, h = max(rects[k][0] + rects[k][2] for k in g) - x0, max(rects[k][1] + rects[k][3] for k in g) - y0
+        if x and x + w > 1400:
+            x, y, tall = 0, y + tall + 32, 0
+        out += [(*k, x + rects[k][0] - x0, y + rects[k][1] - y0) for k in g]
+        x, tall = x + w + 32, max(tall, h)
+    return out
+
+
+def rooms_first(rooms):
+    return lambda group: min(rooms.index(k) for k in group)
+
+
+def insides(game, rects, world, reached, found):
+    """The dungeons floor by floor and the other interiors, as the page shows them from within."""
+    meta = game.symbols["gAreaMetadata"]
+    banks = [game.values[b] for b in BANKS]
+    wanted = collections.Counter((p[3], p[4]) for p in found)
+    lists = {(area, room): v for area, room, v in game.rooms()}
+    layouts = dungeon_layouts()
+    bank_of = lambda area: banks[game.data[meta + 4 * area + 2]]
+
+    def drawn(area, room, x, y, bank=None):
+        """[area, room, x, y in the picture, w, h, origin x, y, flag set by the first visit]"""
+        q, visit = (lists.get((area, room)) or [None] * 4 + [None])[3:4] or [None], 0
+        q = q[0]
+        while q is not None and game.data[q]:
+            if game.data[q] == 1:
+                visit = (0x300 if bank else bank_of(area)) + game.data[q + 1]
+                break
+            q += 8
+        ox, oy, w, h = rects[area, room]
+        return [area, room, x, y, w, h, ox, oy, visit]
+
+    dungeons, taken = [], set()
+    for name, areas, clear, also, fights in DUNGEONS:
+        ids = [AREA_IDS["AREA_" + a] for a in areas]
+        floors = []
+        for floor, rows in layouts[name] if name else []:
+            keys = [(AREA_IDS["AREA_" + a], game.values[r], bank) for a, r, hidden, bank in rows if not hidden or
+                    wanted[AREA_IDS["AREA_" + a], game.values[r]]]
+            keys = [k for k in keys if k[:2] not in UNUSED]
+            at = {k: (rects[k[:2]][0], rects[k[:2]][1] % 0x800, *rects[k[:2]][2:]) for k in keys}
+            for i, a in enumerate(keys):
+                for b in keys[:i]:
+                    p, q = at[a], at[b]
+                    # Before Mazaal's room and the one beside it share 48 pixels.
+                    if overlap(p, q) and p[0] + 48 < q[0] + q[2] and q[0] + 48 < p[0] + p[2]:
+                        print("  rooms on top of each other:", name, floor, a, b)
+            x0, y0 = min(v[0] for v in at.values()), min(v[1] for v in at.values())
+            floors.append([floor, [drawn(k[0], k[1], at[k][0] - x0, at[k][1] - y0, k[2]) for k in keys]])
+            taken |= {k[:2] for k in keys}
+        rest = [k for k in sorted(rects) if k[0] in ids and k not in taken and k not in UNUSED and rects[k][2] and
+                (wanted[k] or not name)]
+        for label, keys in [("out", [k for k in sorted(rects) if k[0] in {AREA_IDS["AREA_" + a] for a in also}]),
+                            ("more" if name else "all", rest)]:
+            if keys:
+                floors.append([label, [drawn(*k) for k in pack(keys, rects)]])
+                taken |= set(keys)
+        # The boss counts as beaten with the dungeon's element too: the game's own map does the same.
+        bosses = [[key, AREA_IDS["AREA_" + area], game.values[room] if isinstance(room, str) else room,
+                   [bank_of(AREA_IDS["AREA_" + area]) + game.values[f] for f in flags] +
+                   ([game.values[clear]] if boss else []), boss] for key, area, room, flags, boss in fights]
+        dungeons.append({"name": game.data[meta + 4 * ids[0] + 1], "areas": ids, "door": world[ids[0], floors[0][1][0][1]],
+                         "clear": game.values[clear] if clear else 0, "floors": floors, "bosses": bosses})
+    interiors = []
+    for kind, areas in INTERIORS.items():
+        for area in (AREA_IDS["AREA_" + a] for a in areas):
+            left = [k for k in sorted(rects) if k[0] == area and k not in taken and k not in UNUSED and rects[k][2] and
+                    not on_the_map_room(k, rects) and (wanted[k] or k in reached and any(LINKED[k]))]
+            # Rooms the game never opens lie over the ones it uses (the beanstalks' other tops).
+            left = [k for k in left if wanted[k] or not any(wanted[o] and overlap(rects[k], rects[o]) for o in left)]
+            while left:
+                group = [left.pop(0)]
+                for key in group:  # grows while it is read
+                    for to in [k for k in left if k in LINKED[key]]:
+                        left.remove(to)
+                        group.append(to)
+                door = next((world[k] for k in group if k in world), None)
+                if door:
+                    interiors.append([kind, area, *door, [drawn(*k) for k in pack(sorted(group), rects)]])
+    return dungeons, interiors
+
+
+def overlap(p, q):
+    return p[0] < q[0] + q[2] and q[0] < p[0] + p[2] and p[1] < q[1] + q[3] and q[1] < p[1] + p[3]
+
+
+def on_the_map_room(key, rects):
+    return on_the_map(key[0], rects) and key[1] == 0
 
 
 def places(game):
     rects = game.headers()
-    world = entrances(game, rects)
+    world, reached = entrances(game, rects)
     banks = [game.values[b] for b in BANKS]
     meta = game.symbols["gAreaMetadata"]
     group = {ITEMS[n]: g for g, names in GROUPS.items() for n in names}
@@ -364,9 +541,18 @@ def places(game):
             rooms[key] = [x, y, w, h] if on_the_map(p[3], rects) else [x, y, w, h] + world.get((p[3], p[4]), [])
     outdoors = [[a, r, *rects[a, r]] for a, r in sorted(rects) if on_the_map(a, rects) and (a, r) not in HIDDEN]
     found.sort()
+    # A shell buried below the end of its room (Veil Falls, area 25) cannot be dug out.
+    found = [p for p in found if (p[3], p[4]) not in rects or p[6] <= max(rects[p[3], p[4]][3], 1)]
+    dungeons, interiors = insides(game, rects, world, reached, found)
+    inside = {(r[0], r[1]) for d in dungeons for _, rs in d["floors"] for r in rs} | \
+             {(r[0], r[1]) for i in interiors for r in i[4]} | {(a, r) for a, r, *_ in outdoors}
+    lost = sorted({(p[3], p[4]) for p in found} - inside)
+    if lost:
+        print("  places in rooms the page shows nowhere:", lost)
     # The name the game shows on entering each area, as a number (enterRoomTextboxManager.c).
     names = [game.data[meta + 4 * area + 1] for area in range(max(a for a, _ in rects) + 1)]
-    return {"names": names, "world": outdoors, "rooms": rooms, "places": found}
+    return {"names": names, "world": outdoors, "rooms": rooms, "places": found, "dungeons": dungeons,
+            "interiors": interiors}
 
 
 def check(path, tool, tmp):
