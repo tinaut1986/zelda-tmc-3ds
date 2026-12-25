@@ -405,8 +405,8 @@ SCRIPTED_DOORS = {
     AREA_IDS["AREA_TEMPLE_OF_DROPLETS"]: [3512, 1592],
     AREA_IDS["AREA_PALACE_OF_WINDS"]: (AREA_IDS["AREA_WIND_TRIBE_TOWER_ROOF"], 0),
 }
-# Left in the game's data but unreachable.
-UNUSED = {(AREA_IDS["AREA_TREE_INTERIORS"], 31)}
+# Left in the game's data but unreachable; the second has no map in the ROM.
+UNUSED = {(AREA_IDS["AREA_TREE_INTERIORS"], 31), (AREA_IDS["AREA_FORTRESS_OF_WINDS"], 5)}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

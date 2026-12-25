@@ -28,7 +28,8 @@ typedef enum {
     WEB_GUIDE_METATILES, /* no index: the area's. What tiles each metatile is made of */
     /* No index. The tiles the town and the Minish village load by where Link is: the regions (dest 0, u16: set, x, y,
      * width, height; 0xFF ends each list), then each set: a mark with no bytes (dest 1 + the set) and its pieces. */
-    WEB_GUIDE_ZONES
+    WEB_GUIDE_ZONES,
+    WEB_GUIDE_COMMON /* no area or index. The palettes every room starts from (LoadGfxGroups) */
 } WebGuideGfx;
 
 /* The number of pieces, 0 when the ROM has no such data. */

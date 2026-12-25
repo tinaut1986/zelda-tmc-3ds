@@ -211,11 +211,11 @@ async function drawRoom(area, number, first) {
   const own = await pieces("/gfx/room/" + area + "/" + number, first);
   if (!own) return null;
   const head = own.find(p => p[0] === 0)[1], h = i => head[i] | head[i + 1] << 8;
-  const [set, metatiles, zones] = await Promise.all([pieces("/gfx/tiles/" + area + "/" + h(8), true), pieces("/gfx/meta/" + area, true),
+  const [common, set, metatiles, zones] = await Promise.all([pieces("/gfx/common", true), pieces("/gfx/tiles/" + area + "/" + h(8), true), pieces("/gfx/meta/" + area, true),
     (area === 1 || area === 2) && number === 0 ? pieces("/gfx/zones/" + area, true) : null]);
   if (!set) return null;
   const w = h(4), ht = h(6), ram = new Uint8Array(0x40000), vram = new Uint8Array(0x18000), colours = new Uint32Array(256);
-  for (const [dest, bytes] of [...set, ...(metatiles || []), ...own]) {
+  for (const [dest, bytes] of [...(common || []), ...set, ...(metatiles || []), ...own]) {
     if (dest >= 0x6000000) { if (dest - 0x6000000 + bytes.length <= vram.length) vram.set(bytes, dest - 0x6000000); }
     else if (dest >= 0x5000000) paletteInto(colours, dest, bytes);
     else if (dest >= 0x2000000 && dest - 0x2000000 + bytes.length <= ram.length) ram.set(bytes, dest - 0x2000000);
@@ -224,7 +224,15 @@ async function drawRoom(area, number, first) {
   const c = document.createElement("canvas"); c.width = w; c.height = ht;
   const im = new ImageData(w, ht), px = new Uint32Array(im.data.buffer).fill(0xFF000000), cols = w >> 4;
   const sets = zones && zoneSets(zones, vram, colours);
+  const deep = area === 32 || area === 45; // Minish houses and holes: 256-colour tiles (LoadRoomGfx's switch)
   const cell = (x, y, v, base) => {
+    if (deep) {
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+        const p = vram[(v & 1023) * 64 + (v & 2048 ? 7 - j : j) * 8 + (v & 1024 ? 7 - i : i)];
+        if (p && x + i < w && y + j < ht) px[(y + j) * w + x + i] = colours[p];
+      }
+      return;
+    }
     const tile = (base + (v & 1023)) * 32, bank = (v >> 12) * 16;
     if (tile + 32 > vram.length) return;
     const zone = sets && sets(x + 4, y + 4, tile), tiles = zone ? zone.vram : vram, colour = zone ? zone.colours : colours;

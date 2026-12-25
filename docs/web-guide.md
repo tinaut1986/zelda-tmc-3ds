@@ -27,6 +27,7 @@ The game thread only runs `WebGuide_Tick` (the switch): the data is the snapshot
 | `/gfx/tiles/A/SET` | a tile set and its palettes, as pieces |
 | `/gfx/meta/A` | an area's metatiles, as pieces |
 | `/gfx/zones/A` | areas 1 and 2 only (Minish village, Hyrule Town): the tiles the game swaps by where Link is, with their regions |
+| `/gfx/common` | the palettes the game loads once, which every room starts from |
 | `/map` | the pause map, 240x160 RGB565 little endian (76800 bytes); 503 until the bottom screen has painted its map |
 | `/events` | server-sent events, one connection per page |
 | anything else | 404; another method, 405 |

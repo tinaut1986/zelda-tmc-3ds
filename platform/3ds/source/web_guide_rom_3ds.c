@@ -135,6 +135,7 @@ unsigned WebGuideRom_Parts(WebGuideGfx what, unsigned area, unsigned index, WebG
     if (gRomOffsets == NULL || area >= AREAS || index >= ROOMS) return 0;
     if (what == WEB_GUIDE_ZONES) return Zones(area, out);
     unsigned n = 0;
+    if (what == WEB_GUIDE_COMMON) return AddPalettes(out, &n, 11) && AddPalettes(out, &n, 12) ? n : 0;
     uint32_t chain = 0;
     if (what == WEB_GUIDE_METATILES) {
         chain = Pointer(gRomOffsets->areaTiles + area * 4);

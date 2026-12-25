@@ -316,7 +316,8 @@ static void AnswerFile(WgClient* c, const char* name, const char* type) {
  * browser may keep the answer. */
 static const char kKeep[] = "private, max-age=2592000, immutable";
 
-/* /gfx/room/<area>/<room>, /gfx/tiles/<area>/<tile set>, /gfx/meta/<area>, /gfx/zones/<area>. False: no such graphics. */
+/* /gfx/room/<area>/<room>, /gfx/tiles/<area>/<tile set>, /gfx/meta/<area>, /gfx/zones/<area>, /gfx/common.
+ * False: no such graphics. */
 static bool AnswerGraphics(WgClient* c, const char* path) {
     unsigned area = 0, index = 0;
     WebGuideGfx what;
@@ -324,6 +325,7 @@ static bool AnswerGraphics(WgClient* c, const char* path) {
     else if (sscanf(path, "/gfx/tiles/%u/%u", &area, &index) == 2) what = WEB_GUIDE_TILE_SET;
     else if (sscanf(path, "/gfx/meta/%u", &area) == 1) what = WEB_GUIDE_METATILES;
     else if (sscanf(path, "/gfx/zones/%u", &area) == 1) what = WEB_GUIDE_ZONES;
+    else if (!strcmp(path, "/gfx/common")) what = WEB_GUIDE_COMMON;
     else return false;
     const unsigned count = WebGuideRom_Parts(what, area, index, c->parts);
     if (count == 0) return false;
