@@ -192,6 +192,21 @@ int main(void) {
                      PORT_3DS_FULL_VIEW_REASON_PRESENTATION_BOUNDS),
                  "presentation-bounds") == 0);
 
+    {
+        /* Past x=255 and y=159, clipped to the view, and outside of it. */
+        const int vx[3] = { 300, 200, 400 }, vy[3] = { 20, 220, 220 };
+        const int hugeX[3] = { 200, -600, 1000 }, hugeY[3] = { -500, 500, 500 };
+        int left, right;
+        CHECK(!Port3DSFullViewPolicy_TriangleLine(vx, vy, 19, 400, &left, &right) && left == 0 && right == 0);
+        CHECK(Port3DSFullViewPolicy_TriangleLine(vx, vy, 120, 400, &left, &right) && left == 250 && right == 350);
+        CHECK(Port3DSFullViewPolicy_TriangleLine(vx, vy, 220, 400, &left, &right) && left == 200 && right == 400);
+        CHECK(!Port3DSFullViewPolicy_TriangleLine(vx, vy, 221, 400, &left, &right));
+        CHECK(Port3DSFullViewPolicy_TriangleLine(vx, vy, 200, 266, &left, &right) && left == 210 && right == 266);
+        for (int line = 0; line < 240; ++line)
+            CHECK(Port3DSFullViewPolicy_TriangleLine(hugeX, hugeY, line, 400, &left, &right) && left == 0 &&
+                  right == 400);
+    }
+
     puts("full_view_policy_3ds_test: PASS");
     return EXIT_SUCCESS;
 }
