@@ -98,7 +98,7 @@ fi
 "${BANNERTOOL}" makesmdh \
   -s "Minish Cap 3DS" \
   -l "Minish Cap 3DS v${LABEL}" \
-  -p "tinaut1986 / Esteban PDN / Project Picori" \
+  -p "Tinaut1986 (based on Esteban PDN / Project Picori)" \
   -i "${ROOT}/platform/3ds/assets/icon-48.png" \
   -f visible,allow3d,extendedbanner,nosavebackups \
   -o "${BUILD}/tmc-3ds.icn"

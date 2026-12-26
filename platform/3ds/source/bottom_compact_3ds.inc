@@ -814,45 +814,104 @@ static void CIcon(const SSurf* s, int32_t cx, int32_t cy, const char* const* row
     }
 }
 
+/* The battery, far right: a 23x13 shell, room for its charge in percent ("100") inside, and a 2x5 nub. The inside is
+ * dark in every theme, so that the white number reads on it and on the fill alike. While it charges the shell is lit,
+ * steadily, and now and then one small bolt jumps out of it, over the free part of the bar around it (CC_SPARK_REACH
+ * pixels): enough to tell, not to distract (owner). */
+enum { CC_BAT_W = 23, CC_BAT_H = 13, CC_SPARK_REACH = 4, CC_SPARK_MS = 150 };
+enum { CC_SPARK_STEPS = 3, CC_SPARK_EVERY = 14, CC_SPARK_PLACES = 3, CC_SPARK_IDLE = CC_SPARK_STEPS * CC_SPARK_PLACES };
+enum { CC_BAT_BOX_W = CC_SPARK_REACH + CC_BAT_W + 4, CC_BAT_BOX_H = CC_BAT_H + 2 * CC_SPARK_REACH };
+
+static uint32_t sCcBatteryUnder[CC_BAT_BOX_W * CC_BAT_BOX_H]; /* the bar behind the battery and its bolts */
+static int32_t sCcBatteryY = -1;                               /* the shell's top as last painted; -1: never */
+static volatile int sCcSparkPhase = -1;                        /* what is on screen, as CSparkPhase */
+
+/* Which step of which bolt shows now; CC_SPARK_IDLE between bolts (most of the time), -1 when not charging. */
+static int CSparkPhase(void) {
+    uint8_t level = 0, charging = 0;
+    int percent = -1;
+    if (!Platform3DS_BatteryStatus(&level, &percent, &charging) || !charging) return -1;
+    const unsigned step = (unsigned)(Platform3DS_Milliseconds() / CC_SPARK_MS % (CC_SPARK_EVERY * CC_SPARK_PLACES));
+    if (step % CC_SPARK_EVERY >= CC_SPARK_STEPS) return CC_SPARK_IDLE;
+    return (int)(step / CC_SPARK_EVERY * CC_SPARK_STEPS + step % CC_SPARK_EVERY);
+}
+
+/* One bolt: it leaves the shell, shows whole and flies off, softened towards the bar. */
+CC_COLD static void CSpark(const SSurf* s, int32_t bx, int32_t by, int phase) {
+    static const uint8_t kBolt[CC_SPARK_REACH] = { 0x2, 0x6, 0x3, 0x1 }; /* 3 wide, from the shell outwards */
+    static const uint8_t kRows[CC_SPARK_STEPS] = { 0x3, 0xF, 0xC };      /* the rows each step shows */
+    static const uint8_t kPlaces[CC_SPARK_PLACES][2] = { { 0, 5 }, { 1, 14 }, { 0, 15 } }; /* below?, column */
+    const uint8_t* place = kPlaces[phase / CC_SPARK_STEPS];
+    const uint32_t color = MixColor(sCc->barWarn, CC_BAR, 40);
+    for (int r = 0; r < CC_SPARK_REACH; r++) {
+        if (!((kRows[phase % CC_SPARK_STEPS] >> r) & 1)) continue;
+        const int32_t py = place[0] ? by + CC_BAT_H + r : by - 1 - r;
+        for (int c = 0; c < 3; c++) {
+            const int32_t px = bx + place[1] + c;
+            if ((kBolt[r] >> (2 - c)) & 1) FillRect(s, px, py, px + 1, py + 1, color);
+        }
+    }
+}
+
+static void CBattery(const SSurf* s, int32_t bx, int32_t by) {
+    const int phase = CSparkPhase();
+    const uint32_t frame = phase >= 0 ? sCc->barWarn : CC_BAR_DIM;
+    FillRect(s, bx + 1, by, bx + CC_BAT_W - 1, by + CC_BAT_H, frame);
+    FillRect(s, bx, by + 1, bx + CC_BAT_W, by + CC_BAT_H - 1, frame);
+    FillRect(s, bx + CC_BAT_W, by + 4, bx + CC_BAT_W + 2, by + 9, frame);
+    FillRect(s, bx + 1, by + 1, bx + CC_BAT_W - 1, by + CC_BAT_H - 1, RGB(28, 30, 38));
+    uint8_t level = 0, charging = 0;
+    int percent = -1;
+    if (Platform3DS_BatteryStatus(&level, &percent, &charging)) {
+        const int share = percent >= 0 ? percent : level * 20;
+        const int32_t w = (share * (CC_BAT_W - 2) + 50) / 100;
+        const uint32_t fill = charging ? sCc->barGood : share <= 15 ? sCc->barBad : share <= 35 ? sCc->barWarn : sCc->barGood;
+        FillRect(s, bx + 1, by + 1, bx + 1 + w, by + CC_BAT_H - 1, MixColor(fill, RGB(0, 0, 0), 116));
+        if (percent >= 0) {
+            char num[8];
+            snprintf(num, sizeof(num), "%d", percent);
+            CText(s, bx + (CC_BAT_W - CTextWidth(num)) / 2, by + 3, RGB(255, 255, 255), num);
+        }
+    } else {
+        FillRect(s, bx + 8, by + 6, bx + 15, by + 7, CC_BAR_FAINT);
+    }
+    if (phase >= 0 && phase < CC_SPARK_IDLE) CSpark(s, bx, by, phase);
+    sCcSparkPhase = phase;
+}
+
+/* The bar behind the battery, kept (`save`) by a whole paint and put back before the battery alone is painted. */
+static void CBatteryUnder(const SSurf* s, int32_t bx, int32_t by, int save) {
+    for (int32_t r = 0; r < CC_BAT_BOX_H; r++) {
+        uint32_t* row = s->px + (size_t)(by - CC_SPARK_REACH + r) * (size_t)s->stride + (bx - CC_SPARK_REACH);
+        uint32_t* kept = sCcBatteryUnder + r * CC_BAT_BOX_W;
+        memcpy(save ? kept : row, save ? row : kept, CC_BAT_BOX_W * sizeof(uint32_t));
+    }
+}
+
+/* The next step of the bolts is due, and nothing else may be: see Port_SecondScreen_3DS_PaintBattery. */
+int Port_SecondScreen_3DS_SparksDue(void) {
+    return sCcBatteryY >= 0 && sCcSparkPhase >= 0 && CSparkPhase() != sCcSparkPhase;
+}
+
+/* The battery alone, over a copy of the picture on screen: a bolt is three steps in under half a second, and a whole
+ * paint for each would cost far more than they are worth. */
+void Port_SecondScreen_3DS_PaintBattery(uint32_t* pixels, int width, int height, int strideInPixels) {
+    const SSurf s = { pixels, width, height, strideInPixels };
+    if (sCcBatteryY < 0) return;
+    CBatteryUnder(&s, width - 4 - CC_BAT_W, sCcBatteryY, 0);
+    CBattery(&s, width - 4 - CC_BAT_W, sCcBatteryY);
+}
+
 static void CStatus(const SSurf* s, int32_t ty) {
     const uint32_t frame = CC_BAR_DIM, dim = CC_BAR_FAINT;
     const int32_t cy = ty + CC_TAB_H / 2;
-    /* Battery: 15x8 shell and a 2x4 nub, far right. */
-    const int32_t bx = s->w - 21, by = cy - 4;
-    FillRect(s, bx, by, bx + 15, by + 1, frame);
-    FillRect(s, bx, by + 7, bx + 15, by + 8, frame);
-    FillRect(s, bx, by, bx + 1, by + 8, frame);
-    FillRect(s, bx + 14, by, bx + 15, by + 8, frame);
-    FillRect(s, bx + 15, by + 2, bx + 17, by + 6, frame);
-    uint8_t level = 0, charging = 0;
-    if (Platform3DS_BatteryStatus(&level, &charging)) {
-        int32_t w = level * 11 / 5;
-        uint32_t fill = charging ? sCc->barGood : level <= 1 ? sCc->barBad : level == 2 ? sCc->barWarn : sCc->barGood;
-        if (w > 0) FillRect(s, bx + 2, by + 2, bx + 2 + w, by + 6, fill);
-        if (charging) {
-            /* A lightning bolt over the battery, dark edge so it reads on any fill. */
-            static const uint8_t kBolt[8] = { 0x03, 0x06, 0x0C, 0x1E, 0x07, 0x06, 0x0C, 0x18 };
-            for (int pass = 0; pass < 2; pass++) {
-                for (int y = 0; y < 8; y++) {
-                    for (int x = 0; x < 5; x++) {
-                        if (!((kBolt[y] >> (4 - x)) & 1)) continue;
-                        int32_t px = bx + 5 + x, py = by + y;
-                        if (pass == 0) {
-                            FillRect(s, px - 1, py, px + 2, py + 1, CC_BAR);
-                            FillRect(s, px, py - 1, px + 1, py + 2, CC_BAR);
-                        } else {
-                            FillRect(s, px, py, px + 1, py + 1, sCc->barWarn);
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        FillRect(s, bx + 5, by + 3, bx + 9, by + 5, dim);
-    }
+    const int32_t bx = s->w - 4 - CC_BAT_W, by = cy - 6;
+    CBatteryUnder(s, bx, by, 1);
+    CBattery(s, bx, by);
+    sCcBatteryY = by;
     /* Wi-Fi: three rising bars on the battery's baseline. */
     const int wifi = Platform3DS_WifiStrength();
-    const int32_t wx = bx - 16;
+    const int32_t wx = bx - 18;
     for (int i = 0; i < 3; i++) {
         int32_t h = 3 + i * 2;
         FillRect(s, wx + i * 4, cy + 4 - h, wx + i * 4 + 2, cy + 4, i < wifi ? frame : dim);
@@ -862,7 +921,7 @@ static void CStatus(const SSurf* s, int32_t ty) {
     time_t t = time(NULL);
     struct tm* tm = gmtime(&t);
     if (tm) snprintf(buf, sizeof(buf), "%02d:%02d", tm->tm_hour, tm->tm_min);
-    CText(s, wx - 5 - CTextWidth(buf), cy - 3, CC_BAR_TEXT, buf);
+    CText(s, wx - 4 - CTextWidth(buf), cy - 3, CC_BAR_TEXT, buf);
 }
 
 /* What the status icons last showed: the tab bar is repainted when they change
@@ -873,8 +932,10 @@ static int CompactChromeKey(void) {
     time_t t = time(NULL);
     struct tm* tm = gmtime(&t);
     uint8_t level = 0, charging = 0;
-    Platform3DS_BatteryStatus(&level, &charging);
-    return (tm ? tm->tm_hour * 60 + tm->tm_min : 0) * 1000 + Platform3DS_WifiStrength() * 100 + level * 10 +
+    int percent = -1;
+    Platform3DS_BatteryStatus(&level, &percent, &charging);
+    if (percent < 0) percent = 101 + level;
+    return ((tm ? tm->tm_hour * 60 + tm->tm_min : 0) * 4 + Platform3DS_WifiStrength()) * 256 + percent * 2 +
            (charging ? 1 : 0);
 }
 
@@ -954,6 +1015,11 @@ static void Compact_ToggleTabsBottom(void) {
     Port_Config_SetUiTabsBottom(!sCcTabsBottom);
     Port_SecondScreen_3DS_SetUiTabsBottom(!sCcTabsBottom);
 }
+
+/* Whose port this is and where it comes from: copies are passed on without either. Shown at the title screen and the
+ * file select (Compact_PaintNoGame) and at the end of OPTIONS. */
+static const char kCreditLine[] = "MINISH CAP 3DS BY TINAUT1986";
+static const char kCreditUrl[] = "GITHUB.COM/TINAUT1986/ZELDA-TMC-3DS";
 
 /* ---- OPTIONS ---- */
 
@@ -1067,7 +1133,7 @@ static void COptTitle(const SSurf* s, int32_t y, const char* title) {
 enum {
     OPT_TITLE_H = 12,
     OPT_ROW_H = CC_CELL_H + CC_GAP,
-    OPT_FOOTER_H = 3 * 10 + 6,
+    OPT_FOOTER_H = 4 * 10 + 6,
     /* top margin + 4 group titles + 7 rows of cells + the footer + bottom margin */
     OPT_TOTAL_H = 2 + 4 * OPT_TITLE_H + 7 * OPT_ROW_H + OPT_FOOTER_H + CC_MARGIN,
 };
@@ -1161,12 +1227,13 @@ static void Compact_PaintOptions(const SSurf* s, TargetList* tl) {
     /* Footer: who we are and what we are built on. */
     char line[64];
     y += 2;
-    CTextCentered(t, t->w / 2, y, CC_DIM, "MINISH CAP 3DS");
+    CTextCentered(t, t->w / 2, y, CC_TEXT, kCreditLine);
+    CTextCentered(t, t->w / 2, y + 10, CC_DIM, kCreditUrl);
     snprintf(line, sizeof(line), "V%s", TMC_PORT_VERSION_LABEL);
-    CTextCentered(t, t->w / 2, y + 10, CC_TEXT, line);
+    CTextCentered(t, t->w / 2, y + 20, CC_TEXT, line);
     snprintf(line, sizeof(line), "BASED ON ESTEBANPDN %s%s", TMC_UPSTREAM_VERSION,
              TMC3DS_DEBUG_TOOLS ? "  - DEBUG BUILD" : "");
-    CTextCentered(t, t->w / 2, y + 20, TMC3DS_DEBUG_TOOLS ? CC_WARN : CC_FAINT, line);
+    CTextCentered(t, t->w / 2, y + 30, TMC3DS_DEBUG_TOOLS ? CC_WARN : CC_FAINT, line);
 
     CScrollBar(&v, top, sOptScroll, maxScroll, OPT_TOTAL_H);
     CScrollTargets(tl, firstTarget, top, bottom);
@@ -1900,6 +1967,8 @@ static void Compact_PaintNoGame(const SSurf* s) {
     const int32_t y = (top + bottom) / 2 - kUiGlyphH;
     CTextCentered(s, s->w / 2, y, CC_TEXT, "AVAILABLE ONCE A GAME IS LOADED");
     CTextCentered(s, s->w / 2, y + kUiGlyphH + 6, CC_DIM, "OPTIONS AND DEBUG WORK NOW");
+    CTextCentered(s, s->w / 2, bottom - 26, CC_TEXT, kCreditLine);
+    CTextCentered(s, s->w / 2, bottom - 15, CC_DIM, kCreditUrl);
 }
 
 /* ---- DEBUG (debug-tools builds) ---- */

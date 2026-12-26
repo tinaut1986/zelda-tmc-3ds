@@ -78,6 +78,7 @@ static bool sBottomWorkerPending;
 static int sBottomFrontBuffer;
 static int sBottomWorkerBuffer;
 static uint32_t sBottomWorkerTick;
+static bool sBottomWorkerBatteryOnly; /* this job: the shown picture again, with the battery's next step */
 static SecondScreenSnapshot sBottomWorkerSnapshot;
 static bool sBottomSnapshotValid;
 static volatile uint32_t sBottomWorkerGeneration;
@@ -1043,6 +1044,17 @@ void Port_PPU_3DS_WriteScreenDump(void) {}
 
 void Port_PPU_3DS_RenderBottomWorker(void) {
     const uint64_t startTick = Platform3DS_SystemTick();
+    if (sBottomWorkerBatteryOnly) {
+        /* Same generation: the panel and its hit boxes are the ones on screen, so taps go on as they were. */
+        const int shown = 1 - sBottomWorkerBuffer;
+        for (unsigned y = 0; y < 240u; ++y)
+            memcpy(sBottomUploads[sBottomWorkerBuffer] + y * sBottomUploadPitch,
+                   sBottomUploads[shown] + y * sBottomUploadPitch, 320u * sizeof(uint32_t));
+        Port_SecondScreen_3DS_PaintBattery(sBottomUploads[sBottomWorkerBuffer], 320, 240, (int)sBottomUploadPitch);
+        sBottomWorkerGeneration = sBottomBufferGeneration[shown];
+        sBottomWorkerLastTicks = Platform3DS_SystemTick() - startTick;
+        return;
+    }
     sBottomWorkerGeneration = Port_SecondScreen_3DS_PaintInto(
         sBottomUploads[sBottomWorkerBuffer], 320, 240, sBottomUploadPitch, &sBottomWorkerSnapshot, sBottomWorkerTick);
     sBottomWorkerLastTicks = Platform3DS_SystemTick() - startTick;
@@ -1742,6 +1754,7 @@ static void PresentFrame(void) {
                 Port_SecondScreen_3DS_RequestRefresh();
             }
             ++sBottomPaintRequests;
+            sBottomWorkerBatteryOnly = false;
             sBottomWorkerBuffer = 1 - sBottomFrontBuffer;
             sBottomWorkerSnapshot = nextSnapshot;
             sBottomSnapshotValid = true;
@@ -1759,6 +1772,12 @@ static void PresentFrame(void) {
                 sBottomBufferInGame[sBottomFrontBuffer] = sBottomWorkerSnapshot.inGame != 0;
                 RecordBottomWorkerTiming();
             }
+        } else if (!bottomChanged && !sBottomTextureDirty && sBottomReady && Port_SecondScreen_3DS_SparksDue()) {
+            /* Only with the worker: nothing here is worth the main thread's time. */
+            sBottomWorkerBatteryOnly = true;
+            sBottomWorkerBuffer = 1 - sBottomFrontBuffer;
+            sBottomWorkerScheduledTick = Platform3DS_SystemTick();
+            sBottomWorkerPending = Platform3DS_SubmitBottomWorker();
         }
     }
     if (!sBottomTextureReady) {

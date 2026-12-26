@@ -25,7 +25,13 @@ unsigned Platform3DS_Core1TimeLimit(void) { return 80; }
 uint64_t Platform3DS_SystemTick(void) { return 0; }
 void Port_SecondScreen_3DS_LockUI(void) {}
 void Port_SecondScreen_3DS_UnlockUI(void) {}
-bool Platform3DS_BatteryStatus(uint8_t* level, uint8_t* charging) { *level = 4; *charging = 0; return true; }
+uint64_t Platform3DS_Milliseconds(void) { return getenv("SPARK") ? (uint64_t)atoi(getenv("SPARK")) * 150u : 0; }
+bool Platform3DS_BatteryStatus(uint8_t* level, int* percent, uint8_t* charging) {
+    *percent = getenv("BATTERY") ? atoi(getenv("BATTERY")) : 84;
+    *level = (uint8_t)(*percent < 0 ? 4 : (*percent + 19) / 20);
+    *charging = getenv("CHARGING") != NULL;
+    return true;
+}
 int Platform3DS_WifiStrength(void) { return 2; }
 double Port_PPU_3DS_CurrentFps(void) { return 59.8; }
 double Port_PPU_3DS_AverageFps(void) { return 58.4; }

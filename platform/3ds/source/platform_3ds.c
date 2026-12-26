@@ -132,6 +132,49 @@ static void RegisterAptHook(void) {
 
 static bool sPtmuReady;
 
+/* The battery for the bottom screen's status icons, read every 3 s by a thread of its own: the services take several
+ * milliseconds to answer (~8 on an Old 3DS, measured in the owner's Mania port), which is a late frame each time. The
+ * percentage is mcu::HWC's; a .3dsx may run without access to it. */
+static Thread sBatteryThread;
+static LightEvent sBatteryStop;
+static volatile uint8_t sBatteryLevel = 5, sBatteryCharging;
+static volatile int sBatteryPercent = -1;
+
+static void BatteryThread(void* arg) {
+    (void)arg;
+    const bool hwc = R_SUCCEEDED(mcuHwcInit());
+    do {
+        u8 value = 0;
+        if (R_SUCCEEDED(PTMU_GetBatteryLevel(&value))) sBatteryLevel = value > 5 ? 5 : value;
+        if (R_SUCCEEDED(PTMU_GetBatteryChargeState(&value))) sBatteryCharging = value != 0;
+        sBatteryPercent = hwc && R_SUCCEEDED(MCUHWC_GetBatteryLevel(&value)) ? (value > 100 ? 100 : value) : -1;
+    } while (LightEvent_WaitTimeout(&sBatteryStop, 3000000000LL) != 0);
+    if (hwc) mcuHwcExit();
+}
+
+static void StartBatteryThread(void) {
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    LightEvent_Init(&sBatteryStop, RESET_STICKY);
+    sBatteryThread = threadCreate(BatteryThread, NULL, 4096, prio < 0x3F ? prio + 1 : 0x3F, 0, false);
+}
+
+static void StopBatteryThread(void) {
+    if (!sBatteryThread) return;
+    LightEvent_Signal(&sBatteryStop);
+    threadJoin(sBatteryThread, U64_MAX);
+    threadFree(sBatteryThread);
+    sBatteryThread = NULL;
+}
+
+bool Platform3DS_BatteryStatus(uint8_t* level, int* percent, uint8_t* charging) {
+    if (!sPtmuReady) return false;
+    *level = sBatteryLevel;
+    *percent = sBatteryPercent;
+    *charging = sBatteryCharging;
+    return true;
+}
+
 int Platform3DS_Init(void) {
     Port_SecondScreen_3DS_SyncInit();
     sHeld = 0;
@@ -170,6 +213,7 @@ int Platform3DS_Init(void) {
     gfxSet3D(false);
     cfguInit();
     sPtmuReady = R_SUCCEEDED(ptmuInit());
+    if (sPtmuReady) StartBatteryThread();
     romfsInit();
     consoleInit(GFX_BOTTOM, NULL);
 
@@ -215,29 +259,11 @@ void Platform3DS_Shutdown(void) {
     virtuappu_mode1_shutdown_workers();
     Port_Audio_Shutdown();
     romfsExit();
+    StopBatteryThread();
     if (sPtmuReady) ptmuExit();
     sPtmuReady = false;
     cfguExit();
     gfxExit();
-}
-
-/* Battery and Wi-Fi for the bottom screen's status icons. The two PTM calls
- * cost a few ms on the console (../sm-3ds measured 2-3 ms), and the level moves
- * far slower than anything else, so they are asked at most every 3 s. */
-bool Platform3DS_BatteryStatus(uint8_t* level, uint8_t* charging) {
-    static uint64_t lastTick;
-    static u8 cachedLevel = 5, cachedCharging;
-    if (!sPtmuReady) return false;
-    const uint64_t now = svcGetSystemTick();
-    if (lastTick == 0 || now - lastTick > 3ull * SYSCLOCK_ARM11) {
-        u8 l = 0, c = 0;
-        if (R_SUCCEEDED(PTMU_GetBatteryLevel(&l))) cachedLevel = l > 5 ? 5 : l;
-        if (R_SUCCEEDED(PTMU_GetBatteryChargeState(&c))) cachedCharging = c;
-        lastTick = now;
-    }
-    *level = cachedLevel;
-    *charging = cachedCharging;
-    return true;
 }
 
 /* Cheap per-frame reads for the perf recorder (Platform3DS_GetRuntimeStats

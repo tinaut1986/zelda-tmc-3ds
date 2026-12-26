@@ -1657,3 +1657,8 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
 - **2026-12-26** L says "Fuse" when someone in front can fuse kinstones (`port_fuse_label.c`); the original only shows the thought
   bubble. Lettered like the game's R labels, centred on the button on the bottom screen; the word in each language is the one that
   fits beside that language's longest R label likely to appear with it (FR Unir, DE Fusion, IT Unire).
+- **2026-12-26** Battery icon: the real charge in percent inside it (`mcu::HWC`, as in the owner's Mania and CTR-3D ports), read by a
+  thread of its own. While charging the shell is lit, steadily, and one small bolt jumps out about every 2 s; the owner turned down a
+  livelier version. The bolt repaints the battery alone over a copy of the shown picture (`Port_SecondScreen_3DS_PaintBattery`).
+- **2026-12-26** The owner's name and the repository are on the bottom screen at the title and the file select, and at the end of
+  OPTIONS: copies of the game are passed on without saying where they come from.
