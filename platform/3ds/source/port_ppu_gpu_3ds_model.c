@@ -1033,6 +1033,7 @@ static void append_layer_batches(PpuGpu3DSCommandBuffer* cmd,
         PpuGpu3DSBatch batch = *base;
         batch.scissorLeft = left;
         batch.scissorRight = right;
+        batch.loose = base->loose && left == base->scissorLeft && right == base->scissorRight;
         batch.windowControl = regions[i].control;
         batch.color = (uint16_t)(regions[i].kind << PPU_GPU3DS_REGION_SHIFT);
         batch.target2 =
@@ -3785,6 +3786,12 @@ static bool build_obj(const PpuGpu3DSFrameView* frame, PpuGpu3DSCache* cache,
         .depth = (uint8_t)depthBottom,
         .front = forceFront,
         .side = (uint8_t)side,
+        .loose = !stencilOnly && !obj->affine && !mosaicEnabled &&
+                 clipLeft == (obj->x > 0 ? obj->x : 0) && clipTop == (obj->y > 0 ? obj->y : 0) &&
+                 clipRight == (obj->x + obj->boundsWidth < (int)frame->width ? obj->x + obj->boundsWidth
+                                                                             : (int)frame->width) &&
+                 clipBottom == (obj->y + obj->boundsHeight < (int)frame->height ? obj->y + obj->boundsHeight
+                                                                                : (int)frame->height),
     };
     if (perTile && runCount == 1) base.depth = runDepth[0];
     if (perTile && runCount > 1) {

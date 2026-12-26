@@ -40,6 +40,23 @@ void HeartContainer(HeartContainerEntity* this) {
     HeartContainer_Actions[super->action](this);
 }
 
+#ifdef PC_PORT
+/* Not in the original: collision layer 3 is drawn over a Link on the lower floor (OBJ priority 1 against his 2),
+ * so the container covered him when he stood in front of it. Where the two can overlap it takes his priority and
+ * DrawEntities sorts them by y; away from him it is drawn as the original does, over the scenery. */
+static void HeartContainer_SortWithPlayer(HeartContainerEntity* this) {
+    const Entity* player = &gPlayerEntity.base;
+    const s32 dx = player->x.HALF.HI - super->x.HALF.HI;
+    const s32 dy = player->y.HALF.HI - super->y.HALF.HI;
+    if (dx > -24 && dx < 24 && dy > -32 && dy < 32) {
+        super->spriteRendering.b3 = player->spriteRendering.b3;
+        super->spriteOrientation.flipY = player->spriteOrientation.flipY;
+    } else {
+        UpdateSpriteForCollisionLayer(super);
+    }
+}
+#endif
+
 static void HeartContainer_Init(HeartContainerEntity* this) {
     if (CheckFlags(this->flag)) {
         DeleteThisEntity();
@@ -77,6 +94,9 @@ static void HeartContainer_Action2(HeartContainerEntity* this) {
 
 static void HeartContainer_Action3(HeartContainerEntity* this) {
     sub_08080CB4(super);
+#ifdef PC_PORT
+    HeartContainer_SortWithPlayer(this);
+#endif
     if (!(gPlayerState.flags & PL_MINISH) && IsCollidingPlayer(super)) {
         u8 item = ITEM_HEART_CONTAINER;
         u8 subtype = 0;

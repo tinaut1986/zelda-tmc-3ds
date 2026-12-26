@@ -293,7 +293,7 @@ function parts(buffer) {
   for (let at = 0; at + 16 <= buffer.byteLength;) {
     const dest = d.getUint32(at, true), stored = d.getUint32(at + 8, true), packed = d.getUint32(at + 12, true);
     const bytes = new Uint8Array(buffer, at + 16, stored);
-    if (dest !== 0x202AEB4 && dest !== 0x2010654) out.push([dest, packed ? unpack(bytes) : bytes]); // not the tile types
+    if (dest !== 0x2010654) out.push([dest, packed ? unpack(bytes) : bytes]); // not the top layer's tile types
     at += 16 + stored;
   }
   return out;
@@ -355,8 +355,49 @@ async function drawRoom(area, number, first) {
       if (m < 2048) for (let q = 0; q < 4; q++) cell(x * 16 + (q & 1) * 8, y * 16 + (q >> 1) * 8, mem(subs + m * 8 + q * 2), base);
     }
   }
-  c.getContext("2d").putImageData(im, 0, 0);
+  const o = c.getContext("2d", { willReadFrequently: true }), trees = data.trees.filter(t => t[0] === area && t[1] === number);
+  o.putImageData(im, 0, 0);
+  if (trees.length) c.trees = await hidingTrees(trees);
+  showTrees(c);
   return Object.assign(c, { originX: h(0), originY: h(2) });
+
+  // The trees that hide a Minish hole are objects (src/object/treeHidingPortal.c): the map has only a filler below.
+  // Each one's spot as it is with the tree and with the stump the game puts there once it is gone.
+  async function hidingTrees(list) {
+    const tree = await pieces("/gfx/tree", true), before = px.slice();
+    const types = new Map();
+    for (let i = 2047; i >= 0; i--) types.set(mem(0x202AEB4 + i * 2), i); // the first metatile of each type
+    return list.map(([, , x, y, flag]) => {
+      const left = Math.max(0, x - 48), top = Math.max(0, y - 64), spot = () => { o.putImageData(im, 0, 0); return o.getImageData(left, top, 96, 112); };
+      const tx = (x - 32) >> 4, ty = (y - 8) >> 4; // CreateMinishEntrance
+      for (let n = 0; n < 20; n++) {
+        const m = types.get(0x185 + n), bx = (tx + n % 5) * 16, by = (ty + (n / 5 | 0)) * 16;
+        if (m === undefined) continue;
+        for (let j = 0; j < 16; j++) px.fill(0xFF000000, (by + j) * w + bx, (by + j) * w + bx + 16);
+        for (let q = 0; q < 4; q++) cell(bx + (q & 1) * 8, by + (q >> 1) * 8, mem(0x202CEB4 + m * 8 + q * 2), 0);
+      }
+      const gone = spot();
+      px.set(before);
+      if (tree) sprite(tree, x, y);
+      const there = spot();
+      px.set(before); o.putImageData(im, 0, 0);
+      return { flag, left, top, there, gone, shown: null };
+    });
+  }
+  function sprite([[, tiles], [, palette], [, piece]], x, y) { // one 64x64 OBJ
+    const own = new Uint32Array(16); paletteInto(own, 0x5000000, palette);
+    const left = x + (piece[1] << 24 >> 24), top = y + (piece[2] << 24 >> 24);
+    for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) {
+      const p = tiles[((j >> 3) * 8 + (i >> 3)) * 32 + (j & 7) * 4 + ((i & 7) >> 1)] >> (i & 1) * 4 & 15;
+      if (p && left + i >= 0 && left + i < w && top + j >= 0 && top + j < ht) px[(top + j) * w + left + i] = own[p];
+    }
+  }
+}
+function showTrees(c) { // as the save has them
+  for (const tree of c && c.trees || []) {
+    const gone = playing() && !!hasFlag(tree.flag);
+    if (tree.shown !== gone) { tree.shown = gone; c.getContext("2d").putImageData(gone ? tree.gone : tree.there, tree.left, tree.top); }
+  }
 }
 
 // The town and the Minish village load part of their tiles by where Link is: which set a spot takes, the nearest
@@ -503,6 +544,7 @@ function placeWhere(p) {
 }
 function refresh() { // which ones are already taken
   if (playing()) for (const p of places) p.got = !!(p.flag ? hasFlag(p.flag) : owned(p.own) || BETTER[p.own] && owned(BETTER[p.own]));
+  for (const r of world) showTrees(r.c);
 }
 const visible = p => shown[p.kind] && (!hideFound || !p.got);
 
