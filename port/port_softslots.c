@@ -125,12 +125,7 @@ uint16_t Port_SoftSlots_MaskKeys(uint16_t keyinput) {
 }
 
 static void UpdateLayer(void) {
-    sLayerActive = false;
-    if (Port_Config_SoftLayerHeld() && Port_SoftSlots_LayerAllowed()) {
-        for (int i = PORT_SOFTSLOT_L_A; i <= PORT_SOFTSLOT_L_Y; i++)
-            if (Port_SoftSlots_GetAssignment(i) != 0 && GetInventoryValue(Port_SoftSlots_GetAssignment(i)) != 0)
-                sLayerActive = true;
-    }
+    sLayerActive = Port_Config_SoftLayerHeld() && Port_SoftSlots_LayerAllowed();
     for (int b = 0; b < 4; b++) {
         const bool held = Port_Config_SoftSlotPressed(PORT_SOFTSLOT_L_A + b);
         if (held && !sFaceHeld[b]) sFaceInLayer[b] = sLayerActive;

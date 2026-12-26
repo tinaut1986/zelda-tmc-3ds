@@ -53,12 +53,12 @@ int main(void) {
     Port_SoftSlots_SetAssignment(0, BOW);
     Port_SoftSlots_SetAssignment(1, SHIELD);
 
-    /* Nothing on L: it changes nothing. */
+    /* Nothing on L, or nothing this save owns: L still is a layer, an empty one. */
     CHECK(Fires(X) == BOW && Fires(0) == 0xFF);
-    CHECK(Fires(L) == 0xFF && !Port_SoftSlots_LayerActive());
-    CHECK(Fires(L | X) == BOW && Fires(0) == 0xFF);
+    CHECK(Fires(L) == 0xFF && Port_SoftSlots_LayerActive());
+    CHECK(Fires(L | X) == 0xFF && Fires(0) == 0xFF && !Port_SoftSlots_LayerActive());
     Port_SoftSlots_SetAssignment(PORT_SOFTSLOT_L_A, NOT_OWNED);
-    CHECK(Fires(L) == 0xFF && !Port_SoftSlots_LayerActive());
+    CHECK(Fires(L) == 0xFF && Port_SoftSlots_LayerActive() && Fires(L | A) == 0xFF && Fires(0) == 0xFF);
 
     Port_SoftSlots_SetAssignment(PORT_SOFTSLOT_L_A, BOOTS);
     Port_SoftSlots_SetAssignment(PORT_SOFTSLOT_L_X, OCARINA);
@@ -96,7 +96,7 @@ int main(void) {
 
     /* Hidden in this save: empty, kept in the file, and back in use once something is put there. */
     Port_SoftSlots_SetHidden(1u << 0 | 1u << PORT_SOFTSLOT_L_A | 1u << PORT_SOFTSLOT_L_X);
-    CHECK(Fires(X) == 0xFF && Fires(0) == 0xFF && Fires(L) == 0xFF && !Port_SoftSlots_LayerActive());
+    CHECK(Fires(X) == 0xFF && Fires(0) == 0xFF && Fires(L) == 0xFF && Port_SoftSlots_LayerActive());
     CHECK(Port_SoftSlots_GetAssignment(0) == 0 && Port_SoftSlots_GetStored(0) == BOW);
     Port_SoftSlots_SetAssignment(0, BOW);
     CHECK(!Port_SoftSlots_IsHidden(0) && Fires(X) == BOW && Fires(0) == 0xFF);
