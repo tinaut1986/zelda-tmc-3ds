@@ -1683,3 +1683,5 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   next instructions read both. The STATES tab drew its 54 cards on top of each other (always, with this build's code), their
   touch areas filled the list and the tabs stopped answering; a crash on the 2DS was the same. `tools/mul_gap.py`, in front of
   the assembler for the whole game (`platform/3ds/mul_gap.specs.in`), puts a `nop` there. The prebuilt libraries stay as they are.
+- **2026-12-27** Opening the STATES tab stopped the game while it read every state (3.3 s with 54 on a New 3DS). A thread reads
+  them now (`save_state_reader_3ds.c`): no frame is lost, the cards on the screen are there after about a second, the rest follow.

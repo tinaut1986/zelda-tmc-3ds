@@ -293,6 +293,8 @@ static unsigned Number(uint32_t id) {
 
 static volatile uint32_t sPending; /* SaveStateJob, NONE when free */
 static uint32_t sPendingId;
+static volatile uint32_t sQueued; /* a job asked for while the list is read; it runs after */
+static uint32_t sQueuedId;
 static volatile uint32_t sGeneration;
 static volatile uint32_t sNoticeGeneration; /* the bottom paint that shows the job's notice */
 static char sMessage[48];
@@ -303,21 +305,31 @@ enum { JOB_CLAIMED = 0xFF }; /* taken by a requester still writing the id */
 
 bool SaveState_Request(SaveStateJob job, uint32_t id) {
     uint32_t expected = SAVE_STATE_JOB_NONE;
-    if (!__atomic_compare_exchange_n(&sPending, &expected, JOB_CLAIMED, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-        return false;
-    sPendingId = id;
-    __atomic_store_n(&sPending, (uint32_t)job, __ATOMIC_RELEASE);
+    volatile uint32_t* slot = &sPending;
+    uint32_t* slotId = &sPendingId;
+    if (!__atomic_compare_exchange_n(slot, &expected, JOB_CLAIMED, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+        if (expected != SAVE_STATE_JOB_SCAN || job == SAVE_STATE_JOB_SCAN) return false;
+        slot = &sQueued;
+        slotId = &sQueuedId;
+        expected = SAVE_STATE_JOB_NONE;
+        if (!__atomic_compare_exchange_n(slot, &expected, JOB_CLAIMED, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+            return false;
+    }
+    *slotId = id;
+    __atomic_store_n(slot, (uint32_t)job, __ATOMIC_RELEASE);
     /* The paint after this one shows the busy notice (it reads the pending job). */
     __atomic_store_n(&sNoticeGeneration, Port_SecondScreen_3DS_RequestRefresh(), __ATOMIC_RELEASE);
     return true;
 }
 
 bool SaveState_Busy(void) {
-    return __atomic_load_n(&sPending, __ATOMIC_ACQUIRE) != SAVE_STATE_JOB_NONE;
+    return __atomic_load_n(&sPending, __ATOMIC_ACQUIRE) != SAVE_STATE_JOB_NONE ||
+           __atomic_load_n(&sQueued, __ATOMIC_ACQUIRE) != SAVE_STATE_JOB_NONE;
 }
 
 SaveStateJob SaveState_PendingJob(void) {
-    const uint32_t job = __atomic_load_n(&sPending, __ATOMIC_ACQUIRE);
+    uint32_t job = __atomic_load_n(&sQueued, __ATOMIC_ACQUIRE);
+    if (job == SAVE_STATE_JOB_NONE || job == JOB_CLAIMED) job = __atomic_load_n(&sPending, __ATOMIC_ACQUIRE);
     return job == JOB_CLAIMED ? SAVE_STATE_JOB_NONE : (SaveStateJob)job;
 }
 
@@ -391,7 +403,7 @@ static void ThumbPath(char* out, size_t cap, uint32_t id) {
     snprintf(out, cap, STATES_DIR "/tmc-state%u.thm", (unsigned)id);
 }
 
-static void InfoFromHeader(uint32_t id, const StateHeader* h, SaveStateInfo* info) {
+static void InfoFromHeader(uint32_t id, const StateHeader* h, bool hasThumb, SaveStateInfo* info) {
     memset(info, 0, sizeof(*info));
     info->id = id;
     info->savedAt = h->savedAt;
@@ -403,10 +415,7 @@ static void InfoFromHeader(uint32_t id, const StateHeader* h, SaveStateInfo* inf
     info->compatible = HeaderLoadable(h);
     memcpy(info->build, h->build, sizeof(info->build));
     info->build[sizeof(info->build) - 1] = 0;
-    char path[64];
-    ThumbPath(path, sizeof(path), id);
-    struct stat st;
-    info->hasThumb = stat(path, &st) == 0;
+    info->hasThumb = hasThumb;
 }
 
 static bool ReadHeader(uint32_t id, StateHeader* h) {
@@ -419,26 +428,109 @@ static bool ReadHeader(uint32_t id, StateHeader* h) {
     return ok;
 }
 
-static void Scan(void) {
-    ListBegin();
-    sCount = 0;
-    ListEnd();
+/* ---- reading the list, on the reading thread (save_state_reader_3ds.c) ----
+ * It takes the newest ids first and leaves each header in sScanFound; the main thread moves
+ * them to the list. Between two headers it reads a picture, if one is wanted. */
+
+static uint32_t sScanIds[MAX_STATES], sScanThumbs[MAX_STATES];
+static int sScanIdCount, sScanThumbCount, sScanNext;
+static SaveStateInfo sScanFound[MAX_STATES];
+static volatile int sScanFoundCount;
+static volatile uint32_t sScanPhase;
+enum { SCAN_IDLE, SCAN_FOLDER, SCAN_HEADERS, SCAN_DONE };
+
+static int CompareIdsDown(const void* a, const void* b) {
+    const uint32_t x = *(const uint32_t*)a, y = *(const uint32_t*)b;
+    return x < y ? 1 : (x > y ? -1 : 0);
+}
+
+static void ScanFolder(void) {
+    sScanIdCount = sScanThumbCount = sScanNext = 0;
     DIR* dir = opendir(STATES_DIR);
-    if (dir) {
-        struct dirent* e;
-        while ((e = readdir(dir)) != NULL) {
-            unsigned id = 0;
-            char tail[8] = "";
-            if (sscanf(e->d_name, "tmc-state%u%7s", &id, tail) != 2 || strcmp(tail, ".bin") || id == 0) continue;
-            StateHeader h;
-            if (!ReadHeader(id, &h)) continue;
-            SaveStateInfo info;
-            InfoFromHeader(id, &h, &info);
-            ListUpsert(&info);
-        }
-        closedir(dir);
+    if (!dir) return;
+    struct dirent* e;
+    while ((e = readdir(dir)) != NULL) {
+        unsigned id = 0;
+        char tail[8] = "";
+        if (sscanf(e->d_name, "tmc-state%u%7s", &id, tail) != 2 || id == 0) continue;
+        if (!strcmp(tail, ".bin") && sScanIdCount < MAX_STATES) sScanIds[sScanIdCount++] = id;
+        else if (!strcmp(tail, ".thm") && sScanThumbCount < MAX_STATES) sScanThumbs[sScanThumbCount++] = id;
     }
+    closedir(dir);
+    qsort(sScanIds, (size_t)sScanIdCount, sizeof(sScanIds[0]), CompareIdsDown);
+    qsort(sScanThumbs, (size_t)sScanThumbCount, sizeof(sScanThumbs[0]), CompareIdsDown);
+}
+
+/* One step; false when there is nothing to do. */
+static bool ScanStep(void) {
+    switch (__atomic_load_n(&sScanPhase, __ATOMIC_ACQUIRE)) {
+        case SCAN_FOLDER:
+            ScanFolder();
+            __atomic_store_n(&sScanPhase, SCAN_HEADERS, __ATOMIC_RELEASE);
+            return true;
+        case SCAN_HEADERS: {
+            if (sScanNext >= sScanIdCount) {
+                __atomic_store_n(&sScanPhase, SCAN_DONE, __ATOMIC_RELEASE);
+                return true;
+            }
+            const uint32_t id = sScanIds[sScanNext++];
+            StateHeader h;
+            if (ReadHeader(id, &h)) {
+                const bool thumb = bsearch(&id, sScanThumbs, (size_t)sScanThumbCount, sizeof(id), CompareIdsDown) != NULL;
+                InfoFromHeader(id, &h, thumb, &sScanFound[sScanFoundCount]);
+                __atomic_add_fetch(&sScanFoundCount, 1, __ATOMIC_ACQ_REL);
+            }
+            return true;
+        }
+        default: return false;
+    }
+}
+
+/* Main thread, once a frame while the list is read. True when all of it is in the list. */
+static bool ScanService(void) {
+    static int sTaken;
+    if (__atomic_load_n(&sScanPhase, __ATOMIC_ACQUIRE) == SCAN_IDLE) {
+        ListBegin();
+        sCount = 0;
+        ListEnd();
+        sTaken = 0;
+        sScanFoundCount = 0;
+        __atomic_store_n(&sScanPhase, SCAN_FOLDER, __ATOMIC_RELEASE);
+        if (SaveStateReader_Start()) SaveStateReader_Wake();
+        else while (ScanStep()) {} /* no thread: here and now */
+    }
+    const bool done = __atomic_load_n(&sScanPhase, __ATOMIC_ACQUIRE) == SCAN_DONE; /* before the count */
+    const int found = __atomic_load_n(&sScanFoundCount, __ATOMIC_ACQUIRE);
+    while (sTaken < found) ListUpsert(&sScanFound[sTaken++]);
+    if (!done) return false;
+    __atomic_store_n(&sScanPhase, SCAN_IDLE, __ATOMIC_RELEASE);
     sScanned = true;
+    return true;
+}
+
+static bool (*volatile sReadMore)(void);
+static volatile uint32_t sReaderHold; /* a job runs: the reading thread keeps off the card */
+static volatile uint32_t sReaderBusy;
+
+bool SaveState_ReadInBackground(bool (*work)(void)) {
+    if (!sScanned && __atomic_load_n(&sScanPhase, __ATOMIC_ACQUIRE) == SCAN_IDLE) return false;
+    sReadMore = work;
+    SaveStateReader_Wake();
+    return true;
+}
+
+void SaveState_ReaderWork(void) {
+    for (bool more = true; more && !SaveStateReader_Stopping();) {
+        /* Busy first, then a look at the hold; SaveState_Service does it the other way round. */
+        __atomic_store_n(&sReaderBusy, 1u, __ATOMIC_SEQ_CST);
+        more = false;
+        if (!__atomic_load_n(&sReaderHold, __ATOMIC_SEQ_CST)) {
+            more = ScanStep();
+            bool (*work)(void) = sReadMore;
+            if (work && work()) more = true;
+        }
+        __atomic_store_n(&sReaderBusy, 0u, __ATOMIC_SEQ_CST);
+    }
 }
 
 bool SaveState_ReadThumb(uint32_t id, uint16_t* pixels) {
@@ -628,10 +720,11 @@ static void Save(uint32_t id, bool isNew) {
     }
     char tpath[64];
     ThumbPath(tpath, sizeof(tpath), id);
-    if (!(haveThumb && WriteThumb(id, sThumb))) remove(tpath); /* never an old picture beside new data */
+    const bool wroteThumb = haveThumb && WriteThumb(id, sThumb);
+    if (!wroteThumb) remove(tpath); /* never an old picture beside new data */
 
     SaveStateInfo info;
-    InfoFromHeader(id, &h, &info);
+    InfoFromHeader(id, &h, wroteThumb, &info);
     ListUpsert(&info);
     RetroAch_StateSaved(id); /* the achievements' progress goes with the state */
     Finish(true, id, "STATE %u SAVED", Number(id));
@@ -922,29 +1015,55 @@ static void Delete(uint32_t id) {
     Finish(ok, id, ok ? "STATE %u DELETED" : "DELETE FAILED", number);
 }
 
+static void EndJob(void) {
+    __atomic_add_fetch(&sGeneration, 1, __ATOMIC_ACQ_REL);
+    __atomic_store_n(&sPending, SAVE_STATE_JOB_NONE, __ATOMIC_RELEASE);
+}
+
+/* The job that waited for the list takes the free place. */
+static void StartQueued(void) {
+    const uint32_t queued = __atomic_load_n(&sQueued, __ATOMIC_ACQUIRE);
+    if (queued == SAVE_STATE_JOB_NONE || queued == JOB_CLAIMED) return;
+    uint32_t expected = SAVE_STATE_JOB_NONE;
+    if (!__atomic_compare_exchange_n(&sPending, &expected, JOB_CLAIMED, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        return;
+    sPendingId = sQueuedId;
+    __atomic_store_n(&sPending, queued, __ATOMIC_RELEASE);
+    __atomic_store_n(&sQueued, SAVE_STATE_JOB_NONE, __ATOMIC_RELEASE);
+}
+
 void SaveState_Service(void) {
+    StartQueued();
     const uint32_t job = __atomic_load_n(&sPending, __ATOMIC_ACQUIRE);
     if (job == SAVE_STATE_JOB_NONE || job == JOB_CLAIMED) return;
+    if (job == SAVE_STATE_JOB_SCAN) {
+        if (!ScanService()) return;
+        Finish(true, 0, "STATES READ", 0);
+        EndJob();
+        return;
+    }
+    if (!sScanned && !ScanService()) return; /* the others need the list */
     /* A job that stops the game for a while waits until the bottom screen shows its notice:
      * nothing is drawn while it runs. A fixed tenth of a second was shorter than a slow paint,
      * so the notice came up only after the job, for a frame. At most a second. */
     static unsigned sPreroll;
-    if (job != SAVE_STATE_JOB_SCAN && sPreroll < 60u &&
-        !Port_SecondScreen_3DS_IsShown(__atomic_load_n(&sNoticeGeneration, __ATOMIC_ACQUIRE))) {
+    if (sPreroll < 60u && !Port_SecondScreen_3DS_IsShown(__atomic_load_n(&sNoticeGeneration, __ATOMIC_ACQUIRE))) {
         ++sPreroll;
         return;
     }
+    /* The reading thread ends the file it is at first: a job may replace or delete it. */
+    __atomic_store_n(&sReaderHold, 1u, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&sReaderBusy, __ATOMIC_SEQ_CST)) return;
     sPreroll = 0;
     const uint32_t id = sPendingId;
-    if (!sScanned || job == SAVE_STATE_JOB_SCAN) Scan();
     switch (job) {
-        case SAVE_STATE_JOB_SCAN: Finish(true, 0, "STATES READ", 0); break;
         case SAVE_STATE_JOB_SAVE_NEW: Save(0, true); break;
         case SAVE_STATE_JOB_OVERWRITE: Save(id, false); break;
         case SAVE_STATE_JOB_LOAD: Load(id); break;
         case SAVE_STATE_JOB_DELETE: Delete(id); break;
         default: break;
     }
-    __atomic_add_fetch(&sGeneration, 1, __ATOMIC_ACQ_REL);
-    __atomic_store_n(&sPending, SAVE_STATE_JOB_NONE, __ATOMIC_RELEASE);
+    EndJob();
+    __atomic_store_n(&sReaderHold, 0u, __ATOMIC_SEQ_CST);
+    SaveStateReader_Wake();
 }

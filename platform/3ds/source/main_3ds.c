@@ -27,6 +27,7 @@
 #endif
 #include "ftp_server_3ds.h"
 #include "web_guide_3ds.h"
+#include "save_state_3ds.h"
 #include "retro_ach.h"
 
 #define APP_DIR TMC3DS_APP_DIR
@@ -194,6 +195,7 @@ int main(int argc, char** argv) {
     if (FtpServer_Running()) FtpServer_Stop();
     EXIT_STEP("ftp stopped");
     WebGuide_Shutdown();
+    SaveStateReader_Shutdown();
     EXIT_STEP("web guide stopped");
     Updater_Shutdown();
     EXIT_STEP("updater stopped");

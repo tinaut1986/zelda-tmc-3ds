@@ -1756,23 +1756,25 @@ static float sStatesScroll;
 static volatile uint32_t sStatesOpenId;   /* 0 = the list */
 static volatile int sStatesArmed;         /* the command waiting for its second tap */
 static volatile uint32_t sStatesArmedAt;
-static volatile uint8_t sStatesThumbPending;
+static int sStatesShownCount; /* cards in the list at the last paint: it grows while it is read */
+static uint32_t sStatesShownAt;
 static uint32_t sStatesToastGen;
 static uint8_t sStatesScanAsked;
 
-/* Screenshots: the open state's at full size, the page's cards scaled down.
- * Bottom worker only. */
+/* Screenshots: the open state's at full size (bottom worker only), the page's cards scaled
+ * down. A card's place is the bottom worker's while EMPTY, SHOWN or NONE; it asks with WANTED,
+ * and the save states' reading thread takes it (READING) and gives it back as READY. */
 static uint16_t sStatesBig[SAVE_STATE_THUMB_W * SAVE_STATE_THUMB_H];
 static uint32_t sStatesBigId;
 static uint8_t sStatesBigOk;
 static struct {
     uint32_t id;
     uint32_t used; /* the paint it was last drawn in */
-    uint8_t ok;
+    volatile uint32_t state;
     uint16_t px[STATES_CARD_THUMB_W * STATES_CARD_THUMB_H];
 } sStatesCards[STATES_CACHE];
+enum { CARD_EMPTY, CARD_WANTED, CARD_READING, CARD_READY, CARD_SHOWN, CARD_NONE };
 static uint32_t sStatesCardClock;
-static uint32_t sStatesThumbGen = 0xFFFFFFFFu;
 
 static uint32_t Rgb565ToColor(uint16_t v) {
     const uint32_t r = (v >> 11) & 31u, g = (v >> 5) & 63u, b = v & 31u;
@@ -1784,40 +1786,77 @@ static void BlitRgb565(const SSurf* s, int32_t x, int32_t y, const uint16_t* px,
         for (int i = 0; i < w; ++i) FillRect(s, x + i, y + j, x + i + 1, y + j + 1, Rgb565ToColor(px[j * w + i]));
 }
 
+/* After a save or a delete: an overwrite replaces a picture under the same id. A place the
+ * reading thread has is left: it read it after the job (it waits while one runs). */
 static void Compact_StatesInvalidateThumbs(void) {
-    const uint32_t gen = SaveState_Generation();
-    if (gen == sStatesThumbGen) return;
-    sStatesThumbGen = gen; /* an overwrite replaces a picture under the same id */
     sStatesBigId = 0;
-    for (int i = 0; i < STATES_CACHE; ++i) sStatesCards[i].id = 0;
+    for (int i = 0; i < STATES_CACHE; ++i)
+        if (sStatesCards[i].state >= CARD_READY) sStatesCards[i].state = CARD_EMPTY;
 }
 
-static const uint16_t* Compact_StatesCardThumb(uint32_t id, int* loads) {
-    int slot = 0;
+/* The reading thread: one wanted picture. */
+static bool Compact_StatesReadCard(void) {
+    static uint16_t big[SAVE_STATE_THUMB_W * SAVE_STATE_THUMB_H];
     for (int i = 0; i < STATES_CACHE; ++i) {
-        if (sStatesCards[i].id == id) {
+        uint32_t expected = CARD_WANTED;
+        if (!__atomic_compare_exchange_n(&sStatesCards[i].state, &expected, CARD_READING, false, __ATOMIC_ACQ_REL,
+                                         __ATOMIC_ACQUIRE))
+            continue;
+        const bool ok = SaveState_ReadThumb(sStatesCards[i].id, big);
+        for (int y = 0; ok && y < STATES_CARD_THUMB_H; ++y)
+            for (int x = 0; x < STATES_CARD_THUMB_W; ++x)
+                sStatesCards[i].px[y * STATES_CARD_THUMB_W + x] =
+                    big[(y * SAVE_STATE_THUMB_H / STATES_CARD_THUMB_H) * SAVE_STATE_THUMB_W +
+                        x * SAVE_STATE_THUMB_W / STATES_CARD_THUMB_W];
+        __atomic_store_n(&sStatesCards[i].state, ok ? CARD_READY : CARD_NONE, __ATOMIC_RELEASE);
+        return true;
+    }
+    return false;
+}
+
+/* The picture, or NULL while it is not here; then it is asked for. */
+static const uint16_t* Compact_StatesCardThumb(uint32_t id) {
+    int slot = -1;
+    for (int i = 0; i < STATES_CACHE; ++i) {
+        const uint32_t state = __atomic_load_n(&sStatesCards[i].state, __ATOMIC_ACQUIRE);
+        if (state != CARD_EMPTY && sStatesCards[i].id == id) {
             sStatesCards[i].used = sStatesCardClock;
-            return sStatesCards[i].ok ? sStatesCards[i].px : NULL;
+            if (state == CARD_READY) sStatesCards[i].state = CARD_SHOWN;
+            return state == CARD_READY || state == CARD_SHOWN ? sStatesCards[i].px : NULL;
         }
-        if (sStatesCards[i].used < sStatesCards[slot].used) slot = i;
+        if (state == CARD_READING || sStatesCards[i].used == sStatesCardClock) continue;
+        if (slot < 0 || sStatesCards[i].used < sStatesCards[slot].used) slot = i;
     }
-    if (*loads <= 0) {
-        sStatesThumbPending = 1; /* a later paint reads it: one SD read per paint */
-        return NULL;
-    }
-    --*loads;
+    if (slot < 0) return NULL;
+    uint32_t wanted = CARD_WANTED; /* scrolled past before it was read */
+    if (!__atomic_compare_exchange_n(&sStatesCards[slot].state, &wanted, CARD_EMPTY, false, __ATOMIC_ACQ_REL,
+                                     __ATOMIC_ACQUIRE) &&
+        wanted == CARD_READING)
+        return NULL; /* taken this very moment: the next paint asks again */
     sStatesCards[slot].id = id;
     sStatesCards[slot].used = sStatesCardClock;
-    sStatesCards[slot].ok = SaveState_ReadThumb(id, sStatesBig) ? 1 : 0;
-    sStatesBigId = 0; /* sStatesBig was borrowed */
-    if (sStatesCards[slot].ok) {
-        for (int y = 0; y < STATES_CARD_THUMB_H; ++y)
-            for (int x = 0; x < STATES_CARD_THUMB_W; ++x)
-                sStatesCards[slot].px[y * STATES_CARD_THUMB_W + x] =
-                    sStatesBig[(y * SAVE_STATE_THUMB_H / STATES_CARD_THUMB_H) * SAVE_STATE_THUMB_W +
-                               x * SAVE_STATE_THUMB_W / STATES_CARD_THUMB_W];
-    }
-    return sStatesCards[slot].ok ? sStatesCards[slot].px : NULL;
+    __atomic_store_n(&sStatesCards[slot].state, CARD_WANTED, __ATOMIC_RELEASE);
+    return NULL;
+}
+
+/* A picture that came after the last paint. */
+static bool Compact_StatesCardReady(void) {
+    for (int i = 0; i < STATES_CACHE; ++i)
+        if (sStatesCards[i].state == CARD_READY && sStatesCards[i].used == sStatesCardClock) return true;
+    return false;
+}
+
+/* The list grew. Past the first page only the count and the scroll bar change: twice a second is
+ * enough, and a tap on a card waits for a picture that stands still. */
+static bool Compact_StatesGrew(void) {
+    if (sStatesOpenId || SaveState_Count() == sStatesShownCount) return false;
+    return sStatesShownCount < 6 || (int32_t)(sCompactTick - sStatesShownAt) >= 10;
+}
+
+/* A save, load or delete is waiting or running (reading the list stops nothing). */
+static bool Compact_StatesJob(void) {
+    const SaveStateJob job = SaveState_PendingJob();
+    return job != SAVE_STATE_JOB_NONE && job != SAVE_STATE_JOB_SCAN;
 }
 
 /* For the tap thread: whether the list (not a state's detail) is up, and whether an argument is a card. */
@@ -1847,15 +1886,21 @@ static bool Compact_StatesArmed(int cmd) {
 static void Compact_PaintStatesList(const SSurf* s, TargetList* tl) {
     const int32_t top = CcContentTop() + 2, bottom = CcContentBottom(s->h) - CC_MARGIN;
     int count = SaveState_Count();
+    sStatesShownCount = count;
+    sStatesShownAt = sCompactTick;
     if (count > STATES_MAX_CARDS) count = STATES_MAX_CARDS;
 
-    const bool canSave = SaveState_CanSave() && !SaveState_Busy();
+    const bool canSave = SaveState_CanSave() && !Compact_StatesJob();
     CButton(s, tl, CC_MARGIN, top, 96, 20, "+ NEW STATE", canSave ? CC_ACCENT : CC_FAINT, SS_ACT_STATES,
             STATES_CMD_NEW);
     char line[40];
     snprintf(line, sizeof(line), "%d %s", count, Port_Text_Tr(count == 1 ? "STATE" : "STATES"));
     CText(s, CC_MARGIN + 104, top + 7, CC_DIM, line);
 
+    if (count == 0 && SaveState_Busy()) { /* still reading the list */
+        CTextCentered(s, s->w / 2, (top + bottom) / 2 - 2, CC_DIM, "PLEASE WAIT");
+        return;
+    }
     if (count == 0) {
         CTextCentered(s, s->w / 2, (top + bottom) / 2 - 8, CC_DIM, "NO SAVE STATES YET");
         CTextCentered(s, s->w / 2, (top + bottom) / 2 + 4, CC_FAINT,
@@ -1878,7 +1923,6 @@ static void Compact_PaintStatesList(const SSurf* s, TargetList* tl) {
 
     ++sStatesCardClock;
     const int firstTarget = tl->n;
-    int loads = 1;
     for (int k = 0; k < count; ++k) {
         const int32_t y = CC_MARGIN - (int32_t)sStatesScroll + (k / 2) * (cardH + CC_GAP);
         if (y + cardH <= 0 || y >= viewH) continue; /* off the view: nothing drawn, nothing read */
@@ -1889,7 +1933,7 @@ static void Compact_PaintStatesList(const SSurf* s, TargetList* tl) {
         sCcSeed = 0x9E3779B9u * (uint32_t)(k + 1);
         CBox(&body, x, y, w, cardH, CC_CELL, CC_CELL_EDGE);
         const int32_t ty = y + (cardH - STATES_CARD_THUMB_H) / 2;
-        const uint16_t* thumb = info.hasThumb ? Compact_StatesCardThumb(info.id, &loads) : NULL;
+        const uint16_t* thumb = info.hasThumb ? Compact_StatesCardThumb(info.id) : NULL;
         if (thumb) BlitRgb565(&body, x + 3, ty, thumb, STATES_CARD_THUMB_W, STATES_CARD_THUMB_H);
         else FillRect(&body, x + 3, ty, x + 3 + STATES_CARD_THUMB_W, ty + STATES_CARD_THUMB_H, CC_BG);
         const int32_t tx = x + STATES_CARD_THUMB_W + 7;
@@ -1905,6 +1949,7 @@ static void Compact_PaintStatesList(const SSurf* s, TargetList* tl) {
         AddTarget(tl, (float)x, (float)y, (float)(x + w), (float)(y + cardH), SS_ACT_STATES,
                   (uint8_t)(STATES_CMD_CARD0 + k));
     }
+    SaveState_ReadInBackground(Compact_StatesReadCard);
     CScrollBar(&v, gridTop, sStatesScroll, maxScroll, totalH);
     CScrollTargets(tl, firstTarget, gridTop, CcContentBottom(s->h));
 }
@@ -1985,17 +2030,18 @@ static void Compact_PaintStatesDetail(const SSurf* s, TargetList* tl, uint32_t i
 static void Compact_PaintStates(const SSurf* s, TargetList* tl) {
     CBackdrop(s, 0, CcContentTop(), s->w, CcContentBottom(s->h));
     if (!sStatesScanAsked && SaveState_Request(SAVE_STATE_JOB_SCAN, 0)) sStatesScanAsked = 1;
-    Compact_StatesInvalidateThumbs();
-    sStatesThumbPending = 0;
     /* The result of a save, load or delete, once. */
     const uint32_t gen = SaveState_Generation();
     if (gen != sStatesToastGen) {
         sStatesToastGen = gen;
         char message[48];
         SaveState_LastResult(message, sizeof(message), NULL);
-        if (strcmp(message, "STATES READ")) Compact_Toast("%s", message);
+        if (strcmp(message, "STATES READ")) {
+            Compact_Toast("%s", message);
+            Compact_StatesInvalidateThumbs();
+        }
     }
-    if (SaveState_Busy()) Compact_Toast("PLEASE WAIT");
+    if (Compact_StatesJob()) Compact_Toast("PLEASE WAIT");
     const uint32_t id = sStatesOpenId;
     if (id) Compact_PaintStatesDetail(s, tl, id);
     else Compact_PaintStatesList(s, tl);
@@ -2003,7 +2049,8 @@ static void Compact_PaintStates(const SSurf* s, TargetList* tl) {
 
 /* Repaint while a job runs, a result is due or a picture is still to read. */
 static int Compact_StatesNeedsPaint(void) {
-    return SaveState_Busy() || SaveState_Generation() != sStatesToastGen || sStatesThumbPending ||
+    return Compact_StatesJob() || SaveState_Generation() != sStatesToastGen || Compact_StatesCardReady() ||
+           Compact_StatesGrew() ||
            (sStatesArmed && (int32_t)(sCompactTick - sStatesArmedAt) < STATES_ARM_TICKS + 2);
 }
 

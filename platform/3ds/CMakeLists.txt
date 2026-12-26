@@ -195,6 +195,7 @@ add_executable(tmc-3ds
     source/web_guide_rom_3ds.c
     source/debug_link_3ds.c
     source/save_state_3ds.c
+    source/save_state_reader_3ds.c
     source/retro_ach.c
     source/retro_ach_map_3ds.c
     source/state_symbols_3ds.c
