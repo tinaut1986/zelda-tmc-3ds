@@ -73,6 +73,7 @@ Link's house; P4.9 stays open for the rest). Their history is in `git log` and t
 
 | Branch | State |
 |---|---|
+| `perf/town-sprite-batches` _(merged into release/v0.5.1 2026-12-26, at the owner's request after measuring on the 2DS and the New 3DS)_ | Two things found in the festival's Hyrule Town. Sprites that draw the same way share one draw: Old 2DS 52 -> 60 fps in 2D, 31 -> 50 with FORCE 3D (Minish Woods 51 -> 59). And the town no longer takes the Minish village's palettes when entered after it (magenta carpets, since v0.3.0). |
 | `fix/web-guide-hiding-trees` _(merged into release/v0.5.1 2026-12-25, at the owner's request with the build on the New 3DS)_ | P2.11: the five overworld trees that hide a Minish hole are objects, so the web guide showed the brown filler below them. It draws the tree, or the stump once the save says it is gone (`/gfx/tree`, `trees` in the places files). Still to see: a tree turning into a stump when it is opened in play. |
 | `fix/heart-container-order` _(merged into release/v0.5.1 2026-12-25, at the owner's request after a look on the New 3DS)_ | A boss's heart container no longer covers a Link standing in front of it. **Not in the original**, which does the same (checked with the EU ROM in mGBA): collision layer 3 is OBJ priority 1, a Link on the lower floor 2. Within 24x32 pixels of him it takes his priority and is sorted by y (`HeartContainer_SortWithPlayer`). Seen on the New 3DS (Cave of Flames, picked up too) and in Azahar (Deepwood Shrine, Temple of Droplets, Palace of Winds). |
 | `fix/element-triangle-full-view` _(merged into release/v0.5.1 2026-12-25, at the owner's request after a look on the New 3DS)_ | Getting an element dropped Full View to 240x160 while the triangle of light grew around Link: it is a WIN0 HBlank table, and only the noted circles were redrawn for a wide view. `Port_Widescreen_NoteWindowTriangle` notes it like a dark room's light and `Port_Widescreen_Win0Lines` draws it across the view, unscaled. Seen by the owner on the New 3DS with the fire element (GPU renderer, 400x240). Not seen: 266x160 (2DS), the software renderer, 3D. |
@@ -1640,3 +1641,7 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
 - **2026-12-25** Web guide from inside (P2.11): the dungeon plans are the game's own map layouts drawn with the real rooms,
   so nothing is placed by hand; the page asks for a floor's rooms only when it is opened. A boss counts as beaten by its own
   flag or by the dungeon's, as in the game's map. The shell buried outside its room in the Veil Falls dig cave is left out.
+- **2026-12-26** Sprite batches (`PlanObjGroups`): consecutive opaque OBJ batches with the same state and the same eye shift are one
+  draw, through a tail of the index buffer. Copying the vertices with each sprite's eye shift added, so that different depths
+  shared a draw too, gained nothing (3D stayed at 50 fps) and was dropped; the rest of the 3D frame has no single large cost.
+  GPU CHECK differs whenever the console shows 3D: the reference has no eye shift. Compare with the slider down.
