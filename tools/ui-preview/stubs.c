@@ -25,7 +25,7 @@ unsigned Platform3DS_Core1TimeLimit(void) { return 80; }
 uint64_t Platform3DS_SystemTick(void) { return 0; }
 void Port_SecondScreen_3DS_LockUI(void) {}
 void Port_SecondScreen_3DS_UnlockUI(void) {}
-uint64_t Platform3DS_Milliseconds(void) { return getenv("SPARK") ? (uint64_t)atoi(getenv("SPARK")) * 150u : 0; }
+uint64_t Platform3DS_Milliseconds(void) { return getenv("SPARK") ? (uint64_t)atoi(getenv("SPARK")) * 125u : 0; }
 bool Platform3DS_BatteryStatus(uint8_t* level, int* percent, uint8_t* charging) {
     *percent = getenv("BATTERY") ? atoi(getenv("BATTERY")) : 84;
     *level = (uint8_t)(*percent < 0 ? 4 : (*percent + 19) / 20);
@@ -273,7 +273,9 @@ bool Port_Config_DebugFtpOn(void) { return sDbgFtp; }
 void Port_Config_SetDebugFtpOn(bool on) { sDbgFtp = on; }
 
 /* ---- X/Y soft slots (port/port_softslots.c): none assigned ---- */
-uint8_t Port_SoftSlots_GetAssignment(int slot) { (void)slot; return 0; }
+uint8_t Port_SoftSlots_GetAssignment(int slot) { return slot == 8 ? 21 : slot == 9 ? 23 : 0; }
+int Port_SoftSlots_FixedSlotOf(uint8_t itemId) { return itemId == 21 ? 8 : itemId == 23 ? 9 : -1; }
+const char* Port_SoftSlots_SlotName(int slot) { return slot == 8 ? "L+R" : "L+SELECT"; }
 void Port_SoftSlots_SetAssignment(int slot, uint8_t itemId) { (void)slot; (void)itemId; }
 
 /* ---- RetroAchievements (retro_ach.h): a logged-in account and a sample set; RA_OFF=1 shows

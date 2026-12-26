@@ -34,6 +34,19 @@ extern "C" {
 bool Port_SoftSlots_LayerActive(void);
 /* src/itemUtils.c: the player is in play (no menu, no message), so L is a layer. */
 bool Port_SoftSlots_LayerAllowed(void);
+/* Two more, with nothing to assign and nothing in the file: L + R runs with the Pegasus Boots and L + SELECT plays the
+ * ocarina, whenever the save has them. Those two items go on no other button (Port_EquipButton). */
+#define PORT_SOFTSLOT_L_R 8
+#define PORT_SOFTSLOT_L_SELECT 9
+/* The fixed combination an item is on, or -1. */
+int Port_SoftSlots_FixedSlotOf(uint8_t itemId);
+/* Every save file shares the soft slots, while A and B are each save's own: a slot whose item this save has elsewhere is
+ * hidden (it reads as empty) and keeps it for the others, until something is put on the slot. */
+uint8_t Port_SoftSlots_GetStored(int slot);
+bool Port_SoftSlots_IsHidden(int slot);
+void Port_SoftSlots_SetHidden(unsigned mask); /* bit n: slot n */
+/* KEYINPUT (0 = pressed) without the R or SELECT that is firing one of them: no roll, no word from Ezlo. */
+uint16_t Port_SoftSlots_MaskKeys(uint16_t keyinput);
 /* The soft slot of button 0-7: A and B (0, 1) have none (-1), X, Y, then L with A, B, X and Y. */
 static inline int Port_SoftSlots_OfButton(int button) {
     return button < 2 ? -1 : button < 4 ? button - 2 : button;

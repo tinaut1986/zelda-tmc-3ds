@@ -41,6 +41,8 @@ static void FakeSnapshot(SecondScreenSnapshot* s) {
     s->kinstoneBagOwned = 1;
     s->kinstoneFused = 12;
     s->swordSkills = 3;
+    s->inventory[21 >> 2] |= 1u << (21 % 4 * 2); /* the boots and the ocarina */
+    s->inventory[23 >> 2] |= 1u << (23 % 4 * 2);
     s->kinstoneFused = 23;
     s->kinstoneBag = 9;
     s->heartPieces = 2;

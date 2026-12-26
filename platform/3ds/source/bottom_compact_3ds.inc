@@ -647,7 +647,7 @@ CC_COLD static void CGameLetter(const SSurf* s, int32_t x, int32_t y, char lette
     } kLetters[] = {
         { 'A', { 0x0C, 0x12, 0x12, 0x1E, 0x12 } }, { 'B', { 0x1C, 0x12, 0x1C, 0x12, 0x1C } },
         { 'X', { 0x11, 0x0A, 0x04, 0x0A, 0x11 } }, { 'Y', { 0x11, 0x0A, 0x04, 0x04, 0x04 } },
-        { 'L', { 0x10, 0x10, 0x10, 0x10, 0x1E } },
+        { 'L', { 0x10, 0x10, 0x10, 0x10, 0x1E } }, { 'R', { 0x1C, 0x12, 0x1C, 0x14, 0x12 } },
     };
     for (size_t i = 0; i < sizeof(kLetters) / sizeof(kLetters[0]); i++) {
         if (kLetters[i].letter != letter) continue;
@@ -658,10 +658,10 @@ CC_COLD static void CGameLetter(const SSurf* s, int32_t x, int32_t y, char lette
 }
 
 /* The game's small A bubble with its face in the button's colour (A red, B yellow, X blue, Y green, as on the consoles
- * that colour them) and a white letter; `button` 4 is L, in the bubble's own grey. (cx, cy) is its centre. */
+ * that colour them) and a white letter; `button` 4 is L and 5 is R, in the bubble's own grey. (cx, cy) is its centre. */
 CC_COLD static void CButtonBadge(const SSurf* s, int32_t cx, int32_t cy, int button) {
     static const uint32_t kBadge[4] = { RGB(208, 40, 48), RGB(224, 152, 0), RGB(32, 96, 216), RGB(24, 144, 64) };
-    static const char kName[5] = { 'A', 'B', 'X', 'Y', 'L' };
+    static const char kName[6] = { 'A', 'B', 'X', 'Y', 'L', 'R' };
     const uint32_t color = button < 4 ? kBadge[button] : CC_GAME_FACE;
     const SecondScreenThemeSprite* bubble = Port_SecondScreenTheme_Get(SST_BUTTON_A);
     if (bubble && bubble->px && bubble->w == 16 && bubble->h == 16) {
@@ -681,6 +681,43 @@ CC_COLD static void CButtonBadge(const SSurf* s, int32_t cx, int32_t cy, int but
         CDisc(s, cx, cy, 5, color);
     }
     CGameLetter(s, cx - 2, cy - 2, kName[button], button < 4 ? RGB(255, 255, 255) : CC_GAME_OUT_MID);
+}
+
+/* SELECT: the same bubble drawn out to hold "SEL". (cx, cy) is its centre, and CC_SELECT_W its ink's width. */
+enum { CC_SELECT_W = 21 };
+CC_COLD static void CSelectBadge(const SSurf* s, int32_t cx, int32_t cy) {
+    enum { W = CC_SELECT_W + 4 };
+    static const uint8_t kRows[5] = { 0x7, 0x4, 0x7, 0x1, 0x7 }; /* S; the E and the L below */
+    static const uint8_t kRowsE[5] = { 0x7, 0x4, 0x6, 0x4, 0x7 }, kRowsL[5] = { 0x4, 0x4, 0x4, 0x4, 0x7 };
+    const uint8_t* const letters[3] = { kRows, kRowsE, kRowsL };
+    const int32_t x0 = cx - W / 2;
+    const SecondScreenThemeSprite* bubble = Port_SecondScreenTheme_Get(SST_BUTTON_A);
+    if (bubble && bubble->px && bubble->w == 16 && bubble->h == 16) {
+        for (int32_t y = 0; y < 16; y++)
+            for (int32_t x = 0; x < W; x++) {
+                const int32_t bx = x < 8 ? x : x >= W - 8 ? x - (W - 16) : 8;
+                uint32_t c = bubble->px[y * 16 + bx];
+                if (c == 0) continue;
+                if (bx >= 7 && bx < 11 && y >= 6 && y < 11) c = CC_GAME_FACE; /* the A */
+                FillRect(s, x0 + x, cy - 8 + y, x0 + x + 1, cy - 7 + y, c);
+            }
+    } else { /* no ROM art */
+        CBox(s, x0 + 2, cy - 6, CC_SELECT_W, 12, CC_GAME_FACE, CC_GAME_OUT_MID);
+    }
+    for (int l = 0; l < 3; l++)
+        for (int32_t gy = 0; gy < 5; gy++)
+            for (int32_t gx = 0; gx < 3; gx++)
+                if (letters[l][gy] & (4u >> gx)) {
+                    const int32_t px = cx - 6 + l * 4 + gx, py = cy - 2 + gy;
+                    FillRect(s, px, py, px + 1, py + 1, CC_GAME_OUT_MID);
+                }
+}
+
+/* L with R (`combo` 0) or with SELECT (1), side by side, the first centred on (cx, cy). */
+CC_COLD static void CComboBadges(const SSurf* s, int32_t cx, int32_t cy, int combo) {
+    CButtonBadge(s, cx, cy, 4);
+    if (combo == 0) CButtonBadge(s, cx + 11, cy, 5);
+    else CSelectBadge(s, cx + 16, cy);
 }
 
 /* L: the game's R mirrored, with its own letter. Lit while its layer of items is on show, and down while L is held. */
@@ -816,85 +853,98 @@ static void CIcon(const SSurf* s, int32_t cx, int32_t cy, const char* const* row
 
 /* The battery, far right: a 23x13 shell, room for its charge in percent ("100") inside, and a 2x5 nub. The inside is
  * dark in every theme, so that the white number reads on it and on the fill alike. While it charges the shell is lit,
- * steadily, and now and then one small bolt jumps out of it, over the free part of the bar around it (CC_SPARK_REACH
- * pixels): enough to tell, not to distract (owner). */
-enum { CC_BAT_W = 23, CC_BAT_H = 13, CC_SPARK_REACH = 4, CC_SPARK_MS = 150 };
-enum { CC_SPARK_STEPS = 3, CC_SPARK_EVERY = 14, CC_SPARK_PLACES = 3, CC_SPARK_IDLE = CC_SPARK_STEPS * CC_SPARK_PLACES };
-enum { CC_BAT_BOX_W = CC_SPARK_REACH + CC_BAT_W + 4, CC_BAT_BOX_H = CC_BAT_H + 2 * CC_SPARK_REACH };
+ * steadily, and small lights, as the ones that float about a Zelda forest, are born in it, sway up behind the number and
+ * go out just above it, in the free part of the bar around it (CC_FLY_REACH pixels): enough to tell, not to distract
+ * (owner). Four or five are up at a time. */
+enum { CC_BAT_W = 23, CC_BAT_H = 13, CC_FLY_REACH = 4, CC_FLY_MS = 125 };
+enum { CC_FLIES = 7, CC_FLY_LIFE = 26, CC_FLY_CYCLE = 42 }; /* in steps of CC_FLY_MS */
+enum { CC_BAT_BOX_W = CC_FLY_REACH + CC_BAT_W + 4, CC_BAT_BOX_H = CC_BAT_H + 2 * CC_FLY_REACH };
 
-static uint32_t sCcBatteryUnder[CC_BAT_BOX_W * CC_BAT_BOX_H]; /* the bar behind the battery and its bolts */
+static uint32_t sCcBatteryUnder[CC_BAT_BOX_W * CC_BAT_BOX_H]; /* the bar behind the battery and its lights */
 static int32_t sCcBatteryY = -1;                               /* the shell's top as last painted; -1: never */
-static volatile int sCcSparkPhase = -1;                        /* what is on screen, as CSparkPhase */
+static volatile int sCcFlyStep = -1;                           /* what is on screen, as CFlyStep */
 
-/* Which step of which bolt shows now; CC_SPARK_IDLE between bolts (most of the time), -1 when not charging. */
-static int CSparkPhase(void) {
+/* Which step of their round the lights are at; -1 when not charging. */
+static int CFlyStep(void) {
     uint8_t level = 0, charging = 0;
     int percent = -1;
     if (!Platform3DS_BatteryStatus(&level, &percent, &charging) || !charging) return -1;
-    const unsigned step = (unsigned)(Platform3DS_Milliseconds() / CC_SPARK_MS % (CC_SPARK_EVERY * CC_SPARK_PLACES));
-    if (step % CC_SPARK_EVERY >= CC_SPARK_STEPS) return CC_SPARK_IDLE;
-    return (int)(step / CC_SPARK_EVERY * CC_SPARK_STEPS + step % CC_SPARK_EVERY);
+    return (int)(Platform3DS_Milliseconds() / CC_FLY_MS % CC_FLY_CYCLE);
 }
 
-/* One bolt: it leaves the shell, shows whole and flies off, softened towards the bar. */
-CC_COLD static void CSpark(const SSurf* s, int32_t bx, int32_t by, int phase) {
-    static const uint8_t kBolt[CC_SPARK_REACH] = { 0x2, 0x6, 0x3, 0x1 }; /* 3 wide, from the shell outwards */
-    static const uint8_t kRows[CC_SPARK_STEPS] = { 0x3, 0xF, 0xC };      /* the rows each step shows */
-    static const uint8_t kPlaces[CC_SPARK_PLACES][2] = { { 0, 5 }, { 1, 14 }, { 0, 15 } }; /* below?, column */
-    const uint8_t* place = kPlaces[phase / CC_SPARK_STEPS];
-    const uint32_t color = MixColor(sCc->barWarn, CC_BAR, 40);
-    for (int r = 0; r < CC_SPARK_REACH; r++) {
-        if (!((kRows[phase % CC_SPARK_STEPS] >> r) & 1)) continue;
-        const int32_t py = place[0] ? by + CC_BAT_H + r : by - 1 - r;
-        for (int c = 0; c < 3; c++) {
-            const int32_t px = bx + place[1] + c;
-            if ((kBolt[r] >> (2 - c)) & 1) FillRect(s, px, py, px + 1, py + 1, color);
-        }
+static void CFlyDot(const SSurf* s, int32_t x, int32_t y, uint32_t color, int alpha) {
+    if (x < 0 || y < 0 || x >= s->w || y >= s->h) return;
+    uint32_t* px = &s->px[(size_t)y * (size_t)s->stride + (size_t)x];
+    *px = MixColor(*px, color, alpha);
+}
+
+CC_COLD static void CFireflies(const SSurf* s, int32_t bx, int32_t by, int step) {
+    static const struct {
+        uint8_t x, start, sway; /* column in the shell, first step, where in the sway it starts */
+    } kFlies[CC_FLIES] = { { 5, 0, 0 }, { 16, 6, 3 }, { 10, 12, 6 }, { 19, 18, 1 }, { 3, 24, 5 }, { 13, 30, 2 }, { 18, 36, 7 } };
+    static const int8_t kSway[8] = { 0, 1, 2, 1, 0, -1, -2, -1 };
+    /* Out of the shell they are over the bar: on a light one, a deeper gold-green. */
+    const int light = ((CC_BAR & 0xff) + ((CC_BAR >> 8) & 0xff) + ((CC_BAR >> 16) & 0xff)) > 3 * 150;
+    for (int i = 0; i < CC_FLIES; i++) {
+        const int age = (step + CC_FLY_CYCLE - kFlies[i].start) % CC_FLY_CYCLE;
+        if (age >= CC_FLY_LIFE) continue;
+        const int32_t x = bx + kFlies[i].x + kSway[(age / 3 + kFlies[i].sway) & 7];
+        const int32_t y = by + 9 - age * 12 / (CC_FLY_LIFE - 1);
+        const int left = CC_FLY_LIFE - age;
+        const int alpha = age < 4 ? (age + 1) * 51 : left < 8 ? left * 32 : 255;
+        const int out = light && y <= by;
+        const uint32_t core = out ? RGB(112, 136, 0) : RGB(244, 255, 170), halo = out ? RGB(144, 168, 24) : RGB(190, 240, 90);
+        CFlyDot(s, x, y, core, alpha);
+        CFlyDot(s, x - 1, y, halo, alpha * 2 / 5);
+        CFlyDot(s, x + 1, y, halo, alpha * 2 / 5);
+        CFlyDot(s, x, y - 1, halo, alpha * 2 / 5);
+        CFlyDot(s, x, y + 1, halo, alpha * 2 / 5);
     }
 }
 
 static void CBattery(const SSurf* s, int32_t bx, int32_t by) {
-    const int phase = CSparkPhase();
-    const uint32_t frame = phase >= 0 ? sCc->barWarn : CC_BAR_DIM;
+    const int step = CFlyStep();
+    const uint32_t frame = step >= 0 ? sCc->barWarn : CC_BAR_DIM;
     FillRect(s, bx + 1, by, bx + CC_BAT_W - 1, by + CC_BAT_H, frame);
     FillRect(s, bx, by + 1, bx + CC_BAT_W, by + CC_BAT_H - 1, frame);
     FillRect(s, bx + CC_BAT_W, by + 4, bx + CC_BAT_W + 2, by + 9, frame);
     FillRect(s, bx + 1, by + 1, bx + CC_BAT_W - 1, by + CC_BAT_H - 1, RGB(28, 30, 38));
     uint8_t level = 0, charging = 0;
     int percent = -1;
-    if (Platform3DS_BatteryStatus(&level, &percent, &charging)) {
+    const int known = Platform3DS_BatteryStatus(&level, &percent, &charging);
+    if (known) {
         const int share = percent >= 0 ? percent : level * 20;
         const int32_t w = (share * (CC_BAT_W - 2) + 50) / 100;
         const uint32_t fill = charging ? sCc->barGood : share <= 15 ? sCc->barBad : share <= 35 ? sCc->barWarn : sCc->barGood;
         FillRect(s, bx + 1, by + 1, bx + 1 + w, by + CC_BAT_H - 1, MixColor(fill, RGB(0, 0, 0), 116));
-        if (percent >= 0) {
-            char num[8];
-            snprintf(num, sizeof(num), "%d", percent);
-            CText(s, bx + (CC_BAT_W - CTextWidth(num)) / 2, by + 3, RGB(255, 255, 255), num);
-        }
     } else {
         FillRect(s, bx + 8, by + 6, bx + 15, by + 7, CC_BAR_FAINT);
     }
-    if (phase >= 0 && phase < CC_SPARK_IDLE) CSpark(s, bx, by, phase);
-    sCcSparkPhase = phase;
+    if (step >= 0) CFireflies(s, bx, by, step);
+    sCcFlyStep = step;
+    if (known && percent >= 0) {
+        char num[8];
+        snprintf(num, sizeof(num), "%d", percent);
+        CText(s, bx + (CC_BAT_W - CTextWidth(num)) / 2, by + 3, RGB(255, 255, 255), num);
+    }
 }
 
 /* The bar behind the battery, kept (`save`) by a whole paint and put back before the battery alone is painted. */
 static void CBatteryUnder(const SSurf* s, int32_t bx, int32_t by, int save) {
     for (int32_t r = 0; r < CC_BAT_BOX_H; r++) {
-        uint32_t* row = s->px + (size_t)(by - CC_SPARK_REACH + r) * (size_t)s->stride + (bx - CC_SPARK_REACH);
+        uint32_t* row = s->px + (size_t)(by - CC_FLY_REACH + r) * (size_t)s->stride + (bx - CC_FLY_REACH);
         uint32_t* kept = sCcBatteryUnder + r * CC_BAT_BOX_W;
         memcpy(save ? kept : row, save ? row : kept, CC_BAT_BOX_W * sizeof(uint32_t));
     }
 }
 
-/* The next step of the bolts is due, and nothing else may be: see Port_SecondScreen_3DS_PaintBattery. */
-int Port_SecondScreen_3DS_SparksDue(void) {
-    return sCcBatteryY >= 0 && sCcSparkPhase >= 0 && CSparkPhase() != sCcSparkPhase;
+/* The next step of the lights is due, and nothing else may be: see Port_SecondScreen_3DS_PaintBattery. */
+int Port_SecondScreen_3DS_ChargeLightsDue(void) {
+    return sCcBatteryY >= 0 && sCcFlyStep >= 0 && CFlyStep() != sCcFlyStep;
 }
 
-/* The battery alone, over a copy of the picture on screen: a bolt is three steps in under half a second, and a whole
- * paint for each would cost far more than they are worth. */
+/* The battery alone, over a copy of the picture on screen: the lights move eight times a second, and a whole
+ * paint for each step would cost far more than they are worth. */
 void Port_SecondScreen_3DS_PaintBattery(uint32_t* pixels, int width, int height, int strideInPixels) {
     const SSurf s = { pixels, width, height, strideInPixels };
     if (sCcBatteryY < 0) return;
@@ -2436,6 +2486,15 @@ static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* sna
         const int32_t bx[4] = { mid + r + 1, mid, mid, mid - r - 1 }, by[4] = { top + dy, top + 2 * dy, top, top + dy };
         for (int b = 0; b < 4; b++) Compact_EquipButton(s, snap, tl, bx[b], by[b], b, selected == b + 1, layer);
         for (int b = 0; b < 4; b++) CButtonBadge(s, bx[b] - 10, by[b] - 10, b); /* after them all: they overlap */
+        /* Below, the boots' and the ocarina's own combinations, once Link has them: always the same, nothing to tap. */
+        cy = top + 2 * dy + r + 11;
+        for (int c = 0; c < 2; c++) {
+            const uint8_t itemId = Port_SoftSlots_GetAssignment(PORT_SOFTSLOT_L_R + c);
+            if (((snap->inventory[itemId >> 2] >> ((itemId & 3) * 2)) & 3) == 0) continue;
+            const int32_t col = c == 0 ? ix + 15 : ix + iw - 17;
+            CComboBadges(s, c == 0 ? col - 5 : col - 10, cy, c);
+            Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, col - 8, cy + 7, 1, itemId);
+        }
     }
 
     /* Rupees, and keys in a dungeon, along the bottom. */
@@ -2532,7 +2591,8 @@ static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap,
                          !Port_TurboButton_OwnsSoftSlot(turboButton, b - 2);
             anyLayer |= onLayer[b];
         }
-        if (equippedA || equippedB || onX || onY || anyLayer) edge = CC_ACCENT;
+        const int fixed = Port_SoftSlots_FixedSlotOf(itemId); /* the boots and the ocarina: always on theirs */
+        if (equippedA || equippedB || onX || onY || anyLayer || fixed >= 0) edge = CC_ACCENT;
         if (slot == pulseSlot) edge = (tick / 12u) & 1u ? CC_WARN : CC_ACCENT;
         Compact_ItemCell(s, x, y, cell, cell, itemId ? (edge == CC_TAB ? CC_CELL_EDGE : edge) : edge);
         if (itemId == 0) continue;
@@ -2549,6 +2609,7 @@ static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap,
         DrawItemAmmoFraction(s, snap, itemId, x + 2, y + cell - 10, cell - 4); /* "18/30", the bag's size too */
         /* Its button, along the top: A, B, X or Y, or L and one of them. */
         int32_t bx = x + 7;
+        if (fixed >= 0) CComboBadges(s, bx, y + 7, fixed - PORT_SOFTSLOT_L_R);
         for (int b = 0; itemId != 0 && b < 4; b++) {
             if (!onLayer[b]) continue;
             CButtonBadge(s, bx, y + 7, 4);

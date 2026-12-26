@@ -10,7 +10,8 @@
  * point at tiles the frame does not use (PORT_HUD_XY_TILE_*) and the platform
  * writes the tiles there only while it renders the frame
  * (platform/3ds/source/hud_xy_3ds.c), putting VRAM back afterwards: the game
- * never sees them. */
+ * never sees them. If the frame does use those, they all move to tiles it leaves
+ * free (four bottles fill them on the pause menu's item page). */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -27,6 +28,10 @@
 #define PORT_HUD_XY_LAYER_TILE_FIRST 0x3C8u
 #define PORT_HUD_XY_LABEL_TILE 0x3C8u    /* 32x16, then 16x16 */
 #define PORT_HUD_XY_SHOULDER_TILE 0x3D8u /* 32x16 */
+/* "L+R" and "L+SEL" on the boots and the ocarina in the pause menu: 32x8 each, the text at the left. */
+#define PORT_HUD_XY_TAG_TILE 0x3C0u
+#define PORT_HUD_XY_TAGS 2u
+#define PORT_HUD_XY_TAG_W(tag) ((tag) == 0 ? 13 : 21)
 /* Four tiles of bubble, then up to eight of icon, per slot (X = 0, Y = 1). */
 #define PORT_HUD_XY_TILE_FIRST 0x3E0u
 #define PORT_HUD_XY_TILE_COUNT 24u
@@ -47,6 +52,8 @@ void Port_HudXY_AddIcon(unsigned slot, unsigned first, unsigned end, const void*
 void Port_HudXY_AddShoulder(unsigned first, unsigned end, const void* pieces, unsigned count, bool lit);
 /* ... or its label: palette indices, PORT_FUSE_LABEL_W x PORT_FUSE_LABEL_H, kept by the caller. */
 void Port_HudXY_AddLabel(unsigned first, unsigned end, const uint8_t* pixels);
+/* ... or combination `tag`'s text. */
+void Port_HudXY_AddTag(unsigned tag, unsigned first, unsigned end);
 /* gOAMControls.oam has just been copied to OAM (UpdateDisplayControls). */
 void Port_HudXY_CommitOam(void);
 

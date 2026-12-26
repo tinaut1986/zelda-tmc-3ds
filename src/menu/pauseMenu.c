@@ -475,6 +475,9 @@ void PauseMenu_ItemMenu_Update(void) {
              * (Port_EquipButton: moved from the button it was on, never emptied by pressing it again); with L held,
              * the four buttons put it on the L layer. */
             const u32 layer = (gInput.heldKeys & L_BUTTON) ? 4 : 0;
+            /* The boots and the ocarina stay on L + R and L + SELECT: no button takes them. */
+            const bool fixed = menuSlot < MENU_SLOT_COUNT &&
+                               Port_SoftSlots_FixedSlotOf(gPauseMenu.items[menuSlot]) >= 0;
             extern bool Port_Config_SoftSlotPressed(int slot);
             static bool sWasHeld[2] = { true, true };
             for (int soft = 0; soft < 2; soft++) {
@@ -482,7 +485,7 @@ void PauseMenu_ItemMenu_Update(void) {
                 if (held && !sWasHeld[soft] && menuSlot != MENU_SLOT_SAVE_BUTTON &&
                     menuSlot != MENU_SLOT_SAVE_BUTTON_JP && gPauseMenu.items[menuSlot] != 0) {
                     Port_EquipButton(layer + 2 + soft, gPauseMenu.items[menuSlot]);
-                    SoundReq(SFX_TEXTBOX_SELECT);
+                    SoundReq(fixed ? SFX_MENU_ERROR : SFX_TEXTBOX_SELECT);
                 }
                 sWasHeld[soft] = held;
             }
@@ -490,8 +493,12 @@ void PauseMenu_ItemMenu_Update(void) {
                 if (menuSlot != MENU_SLOT_SAVE_BUTTON && menuSlot != MENU_SLOT_SAVE_BUTTON_JP &&
                     gPauseMenu.items[menuSlot] != 0) {
                     Port_EquipButton(layer + ((newKeys & A_BUTTON) ? 0 : 1), gPauseMenu.items[menuSlot]);
-                    SoundReq(SFX_TEXTBOX_SELECT);
+                    SoundReq(fixed ? SFX_MENU_ERROR : SFX_TEXTBOX_SELECT);
                 }
+                newKeys = 0;
+            }
+            if (fixed && (newKeys == A_BUTTON || newKeys == B_BUTTON)) {
+                SoundReq(SFX_MENU_ERROR);
                 newKeys = 0;
             }
         }
@@ -645,7 +652,19 @@ void PauseMenu_ItemMenu_Draw(void) {
             {
                 u32 frameIndex;
                 if (GetSpriteAnimation322Index(item, &frameIndex)) {
+#ifdef TMC_3DS
+                    const u32 first = gOAMControls.updated;
                     DrawDirect(sub_080A5384_draw_constant1, frameIndex);
+                    if (Port_SoftSlots_FixedSlotOf((u8)item) >= 0 && gOAMControls.updated > first) {
+                        /* "L+R" or "L+SEL" on it: before it, as an earlier OAM entry is on top. */
+                        const struct OamData icon = gOAMControls.oam[first];
+                        gOAMControls.updated = (u8)first;
+                        Port_UI_DrawComboTag(&icon, (unsigned)(Port_SoftSlots_FixedSlotOf((u8)item) - PORT_SOFTSLOT_L_R));
+                        DrawDirect(sub_080A5384_draw_constant1, frameIndex);
+                    }
+#else
+                    DrawDirect(sub_080A5384_draw_constant1, frameIndex);
+#endif
                 }
             }
         }
@@ -695,7 +714,7 @@ void PauseMenu_ItemMenu_Draw(void) {
     {
         extern unsigned char Port_SoftSlots_GetAssignment(int s);
         const int turboButton = Port_Config_GetTurboButton();
-        for (int soft = 0; soft < 8; soft++) {
+        for (int soft = 0; soft <= PORT_SOFTSLOT_L_SELECT; soft++) {
             if (soft == 2 || soft == 3) continue; /* ZL and ZR: no way to assign them yet */
             /* No item marker on a button the turbo owns: it fires nothing. */
             if (Port_TurboButton_OwnsSoftSlot(turboButton, soft >= 6 ? soft - 6 : soft)) continue;

@@ -1662,3 +1662,9 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   livelier version. The bolt repaints the battery alone over a copy of the shown picture (`Port_SecondScreen_3DS_PaintBattery`).
 - **2026-12-26** The owner's name and the repository are on the bottom screen at the title and the file select, and at the end of
   OPTIONS: copies of the game are passed on without saying where they come from.
+- **2026-12-26** L + R runs with the Pegasus Boots and L + SELECT plays the ocarina (#60), always: two fixed soft slots
+  (`PORT_SOFTSLOT_L_R`, `PORT_SOFTSLOT_L_SELECT`), so neither item goes on any other button and `Port_TidyButtons` takes them off
+  A and B in older saves. The dash is with the sword out if a sword is on any button. The Blade Brothers' dash lesson presses A, so it
+  puts the boots straight into the save's A until it ends. The soft slots are shared by every save file: a slot whose item the
+  loaded save has on A or B is hidden, not emptied.
+- **2026-12-26** The charging battery's bolt gives way to fireflies (`CFireflies`), four or five at a time: nearer to Zelda.

@@ -1772,7 +1772,7 @@ static void PresentFrame(void) {
                 sBottomBufferInGame[sBottomFrontBuffer] = sBottomWorkerSnapshot.inGame != 0;
                 RecordBottomWorkerTiming();
             }
-        } else if (!bottomChanged && !sBottomTextureDirty && sBottomReady && Port_SecondScreen_3DS_SparksDue()) {
+        } else if (!bottomChanged && !sBottomTextureDirty && sBottomReady && Port_SecondScreen_3DS_ChargeLightsDue()) {
             /* Only with the worker: nothing here is worth the main thread's time. */
             sBottomWorkerBatteryOnly = true;
             sBottomWorkerBuffer = 1 - sBottomFrontBuffer;

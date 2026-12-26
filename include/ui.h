@@ -124,6 +124,7 @@ extern void Port_UI_PrepareGameplayGeometry(void);
 /* The pause item page's A, B, X and Y at the HUD's place in the 400x240 view (ui.c). */
 extern void Port_UI_PausePlaceButtons(void);
 extern void Port_UI_PauseDrawElements(void);
+extern void Port_UI_DrawComboTag(const struct OamData* icon, unsigned tag);
 #endif
 #endif
 extern void InitUI(bool32);

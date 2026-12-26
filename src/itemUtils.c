@@ -372,10 +372,11 @@ bool Port_SoftSlots_LayerAllowed(void) {
 void Port_EquipButton(u32 button, u32 itemId) {
     enum { BUTTONS = 8 };
     u32 items[BUTTONS], before[BUTTONS];
+    bool32 moved = FALSE;
     u32 i;
 
-    if (itemId - 1 >= 0x1f || button >= BUTTONS) {
-        return;
+    if (itemId - 1 >= 0x1f || button >= BUTTONS || Port_SoftSlots_FixedSlotOf((u8)itemId) >= 0) {
+        return; /* the boots and the ocarina are on L + R and L + SELECT only */
     }
     /* A button taken by the turbo is not an item button: nothing is assigned
      * to it (its old assignment stays, inactive, until the turbo moves off). */
@@ -412,13 +413,58 @@ void Port_EquipButton(u32 button, u32 itemId) {
     }
     gSave.stats.equipped[EQUIP_SLOT_A] = items[0];
     gSave.stats.equipped[EQUIP_SLOT_B] = items[1];
+    for (i = 0; i < BUTTONS; i++) {
+        moved |= gItemMetaData[items[i] & 0x7f].menuSlot != gItemMetaData[before[i] & 0x7f].menuSlot;
+    }
     for (i = 2; i < BUTTONS; i++) {
-        if (items[i] != before[i]) {
-            Port_SoftSlots_SetAssignment(Port_SoftSlots_OfButton((int)i), (unsigned char)items[i]);
+        /* Once the player moves something, what this save hid (Port_TidyButtons) is really off its slot: it would come
+         * back as a second one. */
+        const int soft = Port_SoftSlots_OfButton((int)i);
+        if (items[i] != before[i] || (moved && Port_SoftSlots_IsHidden(soft))) {
+            Port_SoftSlots_SetAssignment(soft, (unsigned char)items[i]);
         }
     }
     gHUD.unk_13 = 0x7f;
     gHUD.unk_14 = 0x7f;
+}
+#endif
+
+#ifdef TMC_3DS
+/* The soft slots are kept once for every save file and A and B in each, so loading a save (or a save state) can bring
+ * an item that is on a soft slot too: the slot hides it while in this save. The boots and the ocarina come off any button, as saves from
+ * before L + R and L + SELECT have them there. Not during a macro: a Blade Brother equips the boots to show the dash. */
+void Port_TidyButtons(void) {
+    enum { BUTTONS = 8 };
+    u32 items[BUTTONS];
+    u32 i, j;
+    u32 hidden = 0;
+
+    if (!Port_SoftSlots_LayerAllowed() || gPlayerState.controlMode != CONTROL_ENABLED ||
+        gPlayerState.playerInput.playerMacro != NULL) {
+        return;
+    }
+    for (i = 0; i < BUTTONS; i++) {
+        items[i] = i < 2 ? gSave.stats.equipped[i] : Port_SoftSlots_GetStored(Port_SoftSlots_OfButton((int)i));
+    }
+    for (i = 0; i < BUTTONS; i++) {
+        bool32 drop = items[i] != 0 && Port_SoftSlots_FixedSlotOf((u8)items[i]) >= 0;
+        for (j = 0; j < i && !drop; j++) {
+            drop = i >= 2 && items[i] != 0 && items[i] < 0x80 && items[j] != 0 && items[j] < 0x80 &&
+                   gItemMetaData[items[i]].menuSlot == gItemMetaData[items[j]].menuSlot;
+        }
+        if (!drop) {
+            continue;
+        }
+        items[i] = 0;
+        if (i < 2) {
+            gSave.stats.equipped[i] = ITEM_NONE;
+            gHUD.unk_13 = 0x7f;
+            gHUD.unk_14 = 0x7f;
+        } else {
+            hidden |= 1u << Port_SoftSlots_OfButton((int)i);
+        }
+    }
+    Port_SoftSlots_SetHidden(hidden);
 }
 #endif
 

@@ -38,20 +38,28 @@ typedef struct {
     uint16_t pieces[4][4]; /* the game's R, as it would be in OAM */
     unsigned pieceCount;
     const uint8_t* label;
+    bool tag[PORT_HUD_XY_TAGS];
 } HudXYFrame;
 
 static HudXYFrame sDrawing;   /* the sprites being drawn this tick */
 static HudXYFrame sCommitted; /* the ones in OAM now */
 
 enum { TILE_END = PORT_HUD_XY_TILE_FIRST + PORT_HUD_XY_TILE_COUNT };
-static uint8_t sSavedVram[(TILE_END - PORT_HUD_XY_LAYER_TILE_FIRST) * 32u];
+static uint8_t sSavedVram[(TILE_END - PORT_HUD_XY_TAG_TILE) * 32u];
 
 static unsigned FirstTile(void) {
+    if (sCommitted.tag[0] || sCommitted.tag[1]) return PORT_HUD_XY_TAG_TILE;
     return sCommitted.layer || sCommitted.label != NULL ? PORT_HUD_XY_LAYER_TILE_FIRST
            : sCommitted.shoulder                        ? PORT_HUD_XY_SHOULDER_TILE
                                                         : PORT_HUD_XY_TILE_FIRST;
 }
-static uint16_t sSavedAttr0[MAX_OBJS];
+static uint16_t sSavedAttr0[MAX_OBJS], sSavedAttr2[MAX_OBJS];
+/* How many tiles lower than their own place they all are this render. */
+static unsigned sLower;
+
+static uint8_t* TilePtr(unsigned tile) {
+    return (uint8_t*)gVram + OBJ_VRAM + (tile - sLower) * 32u;
+}
 /* The first tile written this render (TILE_END: none, all of it is hidden); objects with tiles before it are hidden. */
 static unsigned sWrittenFirst;
 static bool sRendering;
@@ -102,6 +110,12 @@ void Port_HudXY_AddLabel(unsigned first, unsigned end, const uint8_t* pixels) {
     AddObjs(first, end);
 }
 
+void Port_HudXY_AddTag(unsigned tag, unsigned first, unsigned end) {
+    if (tag >= PORT_HUD_XY_TAGS) return;
+    sDrawing.tag[tag] = true;
+    AddObjs(first, end);
+}
+
 void Port_HudXY_CommitOam(void) {
     sCommitted = sDrawing;
 }
@@ -132,6 +146,33 @@ static void BuildBubble(uint8_t* out, unsigned slot) {
     for (int y = 0; y < 5; ++y)
         for (int x = 0; x < 4; ++x)
             SetPixel(out, 7 + x, 6 + y, kLetters[slot][y][x] == '#' ? ink : face);
+}
+
+/* A combination's text in 3x5 letters, in the ink and outline of the HUD's ammo digits. */
+static void BuildTag(uint8_t* out, unsigned tag) {
+    enum { INK = 4, OUTLINE = 15 };
+    static const struct {
+        char letter;
+        uint8_t rows[5];
+    } kFont[] = { { 'L', { 4, 4, 4, 4, 7 } }, { '+', { 0, 2, 7, 2, 0 } }, { 'R', { 6, 5, 6, 5, 5 } },
+                  { 'S', { 7, 4, 7, 1, 7 } }, { 'E', { 7, 4, 6, 4, 7 } } };
+    static const char* const kText[PORT_HUD_XY_TAGS] = { "L+R", "L+SEL" };
+    uint8_t px[8][32] = { { 0 } };
+    int x = 1;
+    for (const char* c = kText[tag]; *c != 0; ++c, x += 4)
+        for (unsigned i = 0; i < sizeof(kFont) / sizeof(kFont[0]); ++i)
+            for (int y = 0; kFont[i].letter == *c && y < 5; ++y)
+                for (int gx = 0; gx < 3; ++gx)
+                    if (kFont[i].rows[y] & (4u >> gx)) px[1 + y][x + gx] = INK;
+    memset(out, 0, 4u * 32u);
+    for (int y = 0; y < 8; ++y)
+        for (int i = 0; i < 32; ++i) {
+            unsigned c = px[y][i];
+            for (int dy = -1; dy <= 1 && c != INK; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                    if (y + dy >= 0 && y + dy < 8 && i + dx >= 0 && i + dx < 32 && px[y + dy][i + dx] == INK) c = OUTLINE;
+            out[(i >> 3) * 32 + y * 4 + ((i & 7) >> 1)] |= (uint8_t)((i & 1) ? c << 4 : c);
+        }
 }
 
 enum { SHOULDER_W = 24, SHOULDER_H = 16, LAMP = 9 /* yellow in the buttons' palette bank */ };
@@ -208,60 +249,88 @@ static bool IsOurs(unsigned index) {
     return false;
 }
 
-/* Does any other sprite in OAM use the tiles we are about to write? */
-static bool OthersUseTilesFrom(unsigned first) {
+/* The tiles that every other sprite in OAM uses, and the ones the pictures below are made from. */
+static bool sUsed[1024];
+
+static void MarkUsed(unsigned first, unsigned count) {
+    for (unsigned t = first; t < first + count && t < 1024u; ++t) sUsed[t] = true;
+}
+
+static void MarkOthersTiles(void) {
     static const uint8_t widths[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
     static const uint8_t heights[3][4] = { { 8, 16, 32, 64 }, { 8, 8, 16, 32 }, { 16, 32, 32, 64 } };
     const bool oneD = (gIoMem[0] & 0x40u) != 0; /* DISPCNT OBJ 1D mapping */
-    for (unsigned i = 0; i < OAM_ENTRIES; ++i) {
-        if (IsOurs(i)) continue;
-        const uint16_t attr0 = gOamMem[i * 4u], attr1 = gOamMem[i * 4u + 1u], attr2 = gOamMem[i * 4u + 2u];
-        if ((attr0 & 0x300u) == 0x200u) continue; /* disabled */
-        const unsigned shape = attr0 >> 14, size = attr1 >> 14;
+    memset(sUsed, 0, sizeof(sUsed));
+    MarkUsed(BUTTON_TILE, 4);
+    for (unsigned i = 0; i < OAM_ENTRIES + sCommitted.pieceCount; ++i) {
+        const uint16_t* attr = i < OAM_ENTRIES ? &gOamMem[i * 4u] : sCommitted.pieces[i - OAM_ENTRIES];
+        if (i < OAM_ENTRIES && (IsOurs(i) || (attr[0] & 0x300u) == 0x200u)) continue; /* 0x200: disabled */
+        const unsigned shape = attr[0] >> 14, size = attr[1] >> 14;
         if (shape >= 3u) continue;
-        const unsigned scale = (attr0 & 0x2000u) ? 2u : 1u;
+        const unsigned scale = (attr[0] & 0x2000u) ? 2u : 1u;
         const unsigned w = widths[shape][size] / 8u, h = heights[shape][size] / 8u;
-        const unsigned base = attr2 & 0x3ffu;
-        for (unsigned r = 0; r < h; ++r) {
-            const unsigned rowStart = oneD ? base + r * w * scale : base + r * 32u;
-            const unsigned rowEnd = rowStart + w * scale;
-            if (rowStart < TILE_END && rowEnd > first)
-                return true;
-        }
+        const unsigned base = attr[2] & 0x3ffu;
+        for (unsigned r = 0; r < h; ++r) MarkUsed(oneD ? base + r * w * scale : base + r * 32u, w * scale);
     }
-    return false;
+}
+
+static bool TilesFree(unsigned first, unsigned end) {
+    for (unsigned t = first; t < end; ++t)
+        if (sUsed[t]) return false;
+    return true;
+}
+
+/* Room for [first, TILE_END) somewhere lower: how much lower, 0 if nowhere. */
+static unsigned FindRoomLower(unsigned first) {
+    const unsigned count = TILE_END - first;
+    unsigned run = 0;
+    for (unsigned t = TILE_END; t-- > 0;) {
+        run = sUsed[t] ? 0 : run + 1;
+        if (run == count) return first - t;
+    }
+    return 0;
 }
 
 void Port_HudXY_BeginRender(void) {
     sRendering = false;
     if (!OamCommitted()) return;
-    /* A crowded scene took the top of OBJ VRAM: skip L (its label, its layer's icons) this frame, or X/Y too. */
+    /* Something else is in the top of OBJ VRAM: all of them go lower. With no room there either, skip L (its label,
+     * its layer's icons) this frame, or X/Y too. */
     sWrittenFirst = FirstTile();
-    if (OthersUseTilesFrom(sWrittenFirst))
-        sWrittenFirst = sWrittenFirst < PORT_HUD_XY_TILE_FIRST && !OthersUseTilesFrom(PORT_HUD_XY_TILE_FIRST)
-                            ? PORT_HUD_XY_TILE_FIRST
-                            : TILE_END;
+    sLower = 0;
+    MarkOthersTiles();
+    if (!TilesFree(sWrittenFirst, TILE_END)) {
+        sLower = FindRoomLower(sWrittenFirst);
+        if (sLower == 0)
+            sWrittenFirst = sWrittenFirst < PORT_HUD_XY_TILE_FIRST && TilesFree(PORT_HUD_XY_TILE_FIRST, TILE_END)
+                                ? PORT_HUD_XY_TILE_FIRST
+                                : TILE_END;
+    }
     for (unsigned i = 0; i < sCommitted.objCount; ++i) {
         uint16_t* attr0 = &gOamMem[sCommitted.objs[i].index * 4u];
         sSavedAttr0[i] = *attr0;
+        sSavedAttr2[i] = attr0[2];
+        attr0[2] = (uint16_t)(attr0[2] - sLower);
         if ((sCommitted.objs[i].attr[2] & 0x3ffu) < sWrittenFirst)
             *attr0 = 0x2A0; /* what CopyOAM writes into an unused entry */
     }
     sRendering = true;
     if (sWrittenFirst == TILE_END) return;
-    memcpy(sSavedVram, (uint8_t*)gVram + OBJ_VRAM + sWrittenFirst * 32u, (TILE_END - sWrittenFirst) * 32u);
+    memcpy(sSavedVram, TilePtr(sWrittenFirst), (TILE_END - sWrittenFirst) * 32u);
     const bool extras = sWrittenFirst < PORT_HUD_XY_TILE_FIRST;
-    if (extras && sCommitted.shoulder) BuildShoulder((uint8_t*)gVram + OBJ_VRAM + PORT_HUD_XY_SHOULDER_TILE * 32u);
+    if (extras && sCommitted.shoulder) BuildShoulder(TilePtr(PORT_HUD_XY_SHOULDER_TILE));
+    for (unsigned tag = 0; extras && tag < PORT_HUD_XY_TAGS; ++tag)
+        if (sCommitted.tag[tag]) BuildTag(TilePtr(PORT_HUD_XY_TAG_TILE + 4u * tag), tag);
     if (extras && sCommitted.label != NULL) {
-        uint8_t* tiles = (uint8_t*)gVram + OBJ_VRAM + PORT_HUD_XY_LABEL_TILE * 32u;
+        uint8_t* tiles = TilePtr(PORT_HUD_XY_LABEL_TILE);
         PackPicture(tiles, sCommitted.label, PORT_FUSE_LABEL_W, 32, 4);
         PackPicture(tiles + 8u * 32u, sCommitted.label + 32, PORT_FUSE_LABEL_W, 16, 2);
     }
     for (unsigned slot = 0; slot < (extras ? PORT_HUD_XY_ICON_SLOTS : PORT_HUD_XY_SLOTS); ++slot) {
         if (slot < PORT_HUD_XY_SLOTS && sCommitted.bubble[slot])
-            BuildBubble((uint8_t*)gVram + OBJ_VRAM + PORT_HUD_XY_BUBBLE_TILE(slot) * 32u, slot);
+            BuildBubble(TilePtr(PORT_HUD_XY_BUBBLE_TILE(slot)), slot);
         if (sCommitted.iconTiles[slot] != NULL) {
-            uint8_t* icon = (uint8_t*)gVram + OBJ_VRAM + PORT_HUD_XY_ICON_TILE(slot) * 32u;
+            uint8_t* icon = TilePtr(PORT_HUD_XY_ICON_TILE(slot));
             memcpy(icon, sCommitted.iconTiles[slot], sCommitted.iconCount[slot] * 32u);
             const int count = sCommitted.ammo[slot];
             if (count >= 0 && sCommitted.iconCount[slot] >= 2) {
@@ -276,8 +345,10 @@ void Port_HudXY_BeginRender(void) {
 
 void Port_HudXY_EndRender(void) {
     if (!sRendering) return;
-    memcpy((uint8_t*)gVram + OBJ_VRAM + sWrittenFirst * 32u, sSavedVram, (TILE_END - sWrittenFirst) * 32u);
-    for (unsigned i = 0; i < sCommitted.objCount; ++i)
+    memcpy(TilePtr(sWrittenFirst), sSavedVram, (TILE_END - sWrittenFirst) * 32u);
+    for (unsigned i = 0; i < sCommitted.objCount; ++i) {
         gOamMem[sCommitted.objs[i].index * 4u] = sSavedAttr0[i];
+        gOamMem[sCommitted.objs[i].index * 4u + 2u] = sSavedAttr2[i];
+    }
     sRendering = false;
 }

@@ -437,6 +437,24 @@ static void DrawHudShoulderGameplay(void) {
     }
 }
 
+/* The pause menu: the fixed combination `tag` (0 L + R, 1 L + SELECT) across the foot of its item, whose icon is `icon`. */
+void Port_UI_DrawComboTag(const struct OamData* icon, unsigned tag) {
+    const u32 first = gOAMControls.updated;
+    struct OamData obj = *icon;
+    if (first + 1 > 0x80) {
+        return;
+    }
+    obj.shape = 1;
+    obj.size = 1; /* 32x8 */
+    obj.matrixNum = 0;
+    obj.x = (u16)((icon->x + 8 - PORT_HUD_XY_TAG_W(tag) / 2) & 0x1ff);
+    obj.y = (u8)(icon->y + 11);
+    obj.tileNum = PORT_HUD_XY_TAG_TILE + 4u * tag;
+    obj.paletteNum = 3;
+    gOAMControls.oam[gOAMControls.updated++] = obj;
+    Port_HudXY_AddTag(tag, first, gOAMControls.updated);
+}
+
 /* The L layer's items on A and B, in place of the save's. */
 static void DrawHudLayer(void) {
     const UIElement* a = FindUIElement(UI_ELEMENT_BUTTON_A);

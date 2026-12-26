@@ -4420,12 +4420,17 @@ static void DispatchTap(int x, int y, int longPress) {
             armed = sUi.armedRing;
 #ifdef TMC_3DS
             if (armed == 0) armed = 1; /* nothing picked yet: A */
+            const int fixed = Port_SoftSlots_FixedSlotOf(hit.arg); /* the boots, the ocarina: on no button */
             const int layer = sUi.softLayerShown;
 #else
             sUi.armedRing = 0;
 #endif
             UI_UNLOCK();
 #ifdef TMC_3DS
+            if (fixed >= 0) {
+                Compact_Toast("%s %s", Port_Text_Tr("USE IT WITH"), Port_SoftSlots_SlotName(fixed));
+                break;
+            }
             /* X and Y (armed 3 and 4) are the port's soft slots, kept outside the save (port_softslots.h); they
              * go through the same request as A and B (slots 2 and 3, and 4-7 while L's layer is on show), Port_EquipButton's rule on the game's
              * thread: an item moves from the button it was on, a second tap on it changes nothing. */

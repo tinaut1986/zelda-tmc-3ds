@@ -7,11 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { A = 1, B = 2, X = 4, Y = 8, L = 16 };
+enum { A = 1, B = 2, X = 4, Y = 8, L = 16, R = 32, SELECT = 64 };
 enum { SWORD = 1, BOMBS = 7, BOW = 9, SHIELD = 13, BOOTS = 21, OCARINA = 23, NOT_OWNED = 20 };
 
 static int sKeys, sFailures;
-static bool sAllowed = true;
+static bool sAllowed = true, sNoBoots;
 
 const struct {
     unsigned char menuSlot;
@@ -19,7 +19,7 @@ const struct {
 } gItemMetaData[1];
 
 unsigned int GetInventoryValue(unsigned int item) {
-    return item != NOT_OWNED;
+    return item != NOT_OWNED && !(sNoBoots && item == BOOTS);
 }
 bool Port_SoftSlots_LayerAllowed(void) {
     return sAllowed;
@@ -28,7 +28,7 @@ bool Port_Config_SoftLayerHeld(void) {
     return (sKeys & L) != 0;
 }
 bool Port_Config_SoftSlotPressed(int slot) {
-    static const int kKeys[8] = { X, Y, 0, 0, A, B, X, Y };
+    static const int kKeys[10] = { X, Y, 0, 0, A, B, X, Y, R, SELECT };
     return (sKeys & kKeys[slot]) != 0;
 }
 
@@ -76,6 +76,31 @@ int main(void) {
     sAllowed = false;
     CHECK(Fires(L | A) == 0xFF && !Port_SoftSlots_LayerActive() && Fires(0) == 0xFF);
     sAllowed = true;
+
+    /* L + R and L + SELECT: the boots and the ocarina, the game not seeing R or SELECT meanwhile. */
+    CHECK(Fires(R) == 0xFF && Port_SoftSlots_MaskKeys(0) == 0 && Fires(0) == 0xFF);
+    CHECK(Fires(L) == 0xFF && Fires(L | R) == BOOTS && Port_SoftSlots_MaskKeys(0) == 0x100);
+    CHECK(Fires(R) == BOOTS && Fires(0) == 0xFF && Port_SoftSlots_MaskKeys(0) == 0);
+    CHECK(Fires(L | SELECT) == OCARINA && Port_SoftSlots_MaskKeys(0) == 4 && Fires(0) == 0xFF);
+    CHECK(Fires(R) == 0xFF && Fires(L | R) == BOOTS && Fires(0) == 0xFF); /* together, R read first */
+    for (int i = 0; i < 20; i++) CHECK(Fires(R) == 0xFF);
+    CHECK(Fires(L | R) == 0xFF && Fires(L | R) == 0xFF && Port_SoftSlots_MaskKeys(0) == 0 && Fires(0) == 0xFF);
+    sNoBoots = true;
+    CHECK(Fires(L | R) == 0xFF && Port_SoftSlots_MaskKeys(0) == 0 && Fires(0) == 0xFF);
+    sNoBoots = false;
+    sAllowed = false;
+    CHECK(Fires(L | R) == 0xFF && Fires(L | SELECT) == 0xFF && Fires(0) == 0xFF);
+    sAllowed = true;
+    CHECK(Port_SoftSlots_FixedSlotOf(BOOTS) == PORT_SOFTSLOT_L_R && Port_SoftSlots_FixedSlotOf(SWORD) < 0);
+    CHECK(Port_SoftSlots_FixedSlotOf(OCARINA) == PORT_SOFTSLOT_L_SELECT && Port_SoftSlots_FixedSlotOf(0) < 0);
+
+    /* Hidden in this save: empty, kept in the file, and back in use once something is put there. */
+    Port_SoftSlots_SetHidden(1u << 0 | 1u << PORT_SOFTSLOT_L_A | 1u << PORT_SOFTSLOT_L_X);
+    CHECK(Fires(X) == 0xFF && Fires(0) == 0xFF && Fires(L) == 0xFF && !Port_SoftSlots_LayerActive());
+    CHECK(Port_SoftSlots_GetAssignment(0) == 0 && Port_SoftSlots_GetStored(0) == BOW);
+    Port_SoftSlots_SetAssignment(0, BOW);
+    CHECK(!Port_SoftSlots_IsHidden(0) && Fires(X) == BOW && Fires(0) == 0xFF);
+    Port_SoftSlots_SetHidden(0);
 
     /* The file: all eight slots, and the four of a file from before the layer. */
     Port_SoftSlots_Load();
