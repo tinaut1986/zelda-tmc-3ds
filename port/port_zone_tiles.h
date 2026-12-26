@@ -35,8 +35,14 @@ typedef struct PortZoneTiles {
 } PortZoneTiles;
 
 /* Once a tick, from Port_Widescreen_UpdateShadows: builds the sets for the room the game is in
- * (when it has one of those managers), frees them when it leaves. */
-void Port_ZoneTiles_Update(void);
+ * (when it has one of those managers), frees them when it leaves; `scrolling`: a border scroll still
+ * shows the room it leaves, whose sets stay until it ends (issue #64). */
+void Port_ZoneTiles_Update(bool scrolling);
+/* A border scroll starts: keeps the variants of the cells it goes on showing of the room it leaves,
+ * `columns` x `rows` from the cell (column, row) of that room, and gives them back by their place there. */
+enum { PORT_ZONE_KEPT_COLS = 96, PORT_ZONE_KEPT_ROWS = 64 };
+void Port_ZoneTiles_KeepForScroll(int column, int row, int columns, int rows);
+uint8_t Port_ZoneTiles_KeptVariant(int x, int y);
 /* The current room's zones, or NULL when it has none. */
 const PortZoneTiles* Port_ZoneTiles_Active(void);
 /* The variant of the room's 8x8 cell (column, row from the room's origin): 0 outside every zone. */

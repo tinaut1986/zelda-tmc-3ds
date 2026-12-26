@@ -36,6 +36,8 @@ static uint8_t* sSetData[MAX_SETS];
 static uint16_t sSetPalettes[MAX_SETS][256];
 static uint16_t sSetPaletteMask[MAX_SETS];
 static uint8_t sCellVariant[MAP_TILES * MAP_TILES];
+static uint8_t sKept[PORT_ZONE_KEPT_ROWS][PORT_ZONE_KEPT_COLS]; /* Port_ZoneTiles_KeepForScroll */
+static bool sHeld; /* the sets are those of the room a border scroll is leaving */
 
 static void Release(void) {
     for (unsigned set = 0; set < MAX_SETS; ++set) {
@@ -186,17 +188,37 @@ static bool BuildHyruleTown(void) {
 
 static int RoomKind(void) {
     if (gMain.task != TASK_GAME) return KIND_NONE;
+    /* The manager of the village outlives it: it is there until a scroll to the side house's room ends. */
+    if (gRoomControls.area == AREA_MINISH_VILLAGE && gRoomControls.room != ROOM_MINISH_VILLAGE_MAIN) return KIND_NONE;
     if (DeepFindEntityByID(MANAGER, MINISH_VILLAGE_MANAGER) != NULL) return KIND_MINISH_VILLAGE;
     if (DeepFindEntityByID(MANAGER, HYRULE_TOWN_TILESET_MANAGER) != NULL) return KIND_HYRULE_TOWN;
     return KIND_NONE;
 }
 
-void Port_ZoneTiles_Update(void) {
+void Port_ZoneTiles_KeepForScroll(int column, int row, int columns, int rows) {
+    memset(sKept, 0, sizeof(sKept));
+    for (int y = 0; y < rows && y < PORT_ZONE_KEPT_ROWS; ++y)
+        for (int x = 0; x < columns && x < PORT_ZONE_KEPT_COLS; ++x)
+            sKept[y][x] = Port_ZoneTiles_Variant(column + x, row + y);
+}
+
+uint8_t Port_ZoneTiles_KeptVariant(int x, int y) {
+    return sHeld && x >= 0 && x < PORT_ZONE_KEPT_COLS && y >= 0 && y < PORT_ZONE_KEPT_ROWS ? sKept[y][x] : 0;
+}
+
+void Port_ZoneTiles_Update(bool scrolling) {
     const int kind = RoomKind();
     /* Hyrule Town's tables differ for the festival (the same rooms in AREA_FESTIVAL_TOWN). */
     const u32 key = (u32)kind << 16 | (u32)gRoomControls.area << 8 | gRoomControls.room;
-    if (key == sRoomKey) return;
+    if (key == sRoomKey && (scrolling || !sHeld)) return;
     sRoomKey = key;
+    if (scrolling && kind == KIND_NONE && sKind != KIND_NONE) {
+        /* No cell of the room it enters has a zone. */
+        memset(sCellVariant, 0, sizeof(sCellVariant));
+        sHeld = true;
+        return;
+    }
+    sHeld = false;
     Release();
     if (kind == KIND_NONE) return;
     sZones.variantCount = 1;

@@ -1369,6 +1369,10 @@ void Port_Widescreen_BeginScroll(unsigned room, unsigned direction) {
         sWsScroll.tileX = (left >> 3) - 1;
         sWsScroll.tileY = (top >> 3) - 1;
     }
+#ifdef TMC_3DS
+    Port_ZoneTiles_KeepForScroll(sWsScroll.tileX - gRoomControls.origin_x / 8,
+                                 sWsScroll.tileY - gRoomControls.origin_y / 8, sWsScroll.cols, sWsScroll.rows);
+#endif
     for (int layer = 0; layer < 2; ++layer) {
         const u16* map = layer ? gMapDataTopSpecial : gMapDataBottomSpecial;
         for (int y = 0; y < sWsScroll.rows; ++y) {
@@ -1474,6 +1478,16 @@ static u16 Port_WidescreenScrollTile(const u16* map, int col, int row) {
 #endif
     return kept;
 }
+
+#ifdef TMC_3DS
+/* The zone (port/port_zone_tiles.h) of the cell Port_WidescreenScrollTile gives. */
+static uint8_t Port_WidescreenScrollZone(int col, int row) {
+    if (col >= 0 && col < gRoomControls.width / 8 && row >= 0 && row < gRoomControls.height / 8)
+        return Port_ZoneTiles_Variant(col, row);
+    return Port_ZoneTiles_KeptVariant(col + gRoomControls.origin_x / 8 - sWsScroll.tileX,
+                                      row + gRoomControls.origin_y / 8 - sWsScroll.tileY);
+}
+#endif
 
 static int Port_WidescreenFillScroll(u16* map, u16* buffer) {
     if (!Port_WidescreenScrollActive())
@@ -2679,7 +2693,7 @@ static void Port_WidescreenShadow_Populate(int bg_index, u16* mapSpecial, u16* s
     const int topLayer = mapSpecial == gMapDataTopSpecial;
     /* Rooms that swap building graphics by zone (port/port_zone_tiles.h, issue #26): each entry's
      * zone, so the renderer draws it from that zone's set. */
-    uint8_t* const zoneRows = !scrolling && Port_ZoneTiles_Active() ? Port_ZoneTiles_ShadowVariants(bg_index) : NULL;
+    uint8_t* const zoneRows = Port_ZoneTiles_Active() ? Port_ZoneTiles_ShadowVariants(bg_index) : NULL;
 #endif
     for (int sr = 0; sr < MODE1_WS_SHADOW_ROWS; sr++) {
         int shadow_row = sr;
@@ -2723,7 +2737,9 @@ static void Port_WidescreenShadow_Populate(int bg_index, u16* mapSpecial, u16* s
 #endif
             row_dst[C] = entry;
 #ifdef TMC_3DS
-            if (zone_dst && entry != 0) zone_dst[C] = Port_ZoneTiles_Variant(world_col, world_row);
+            if (zone_dst && entry != 0)
+                zone_dst[C] = scrolling ? Port_WidescreenScrollZone(world_col, world_row)
+                                        : Port_ZoneTiles_Variant(world_col, world_row);
 #endif
         }
     }
@@ -2998,7 +3014,7 @@ void Port_Widescreen_UpdateShadows(void) {
     }
 #ifdef TMC_3DS
     if (Port_Config_3DSFullViewComboEnabled()) {
-        Port_ZoneTiles_Update();
+        Port_ZoneTiles_Update(Port_WidescreenScrollActive() != 0);
         Port_NeighbourRooms_Update();
     }
 #endif

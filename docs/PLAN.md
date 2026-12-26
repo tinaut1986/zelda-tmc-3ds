@@ -1674,3 +1674,6 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   they come back with the option. The top screen's HUD does not show the two yet.
 - **2026-12-26** The sidebar, from the top: hearts, L and R, ZL and ZR (rectangles, as on the console), the diamond. With L held or
   tapped the boots stand on R and SELECT with the ocarina comes out below, instead of a line for each combination (owner).
+- **2026-12-26** The Minish village's temple came out garbled during the border scroll to the side house's room (#64): the sets kept
+  for zones (`port_zone_tiles.c`, #26) were off while scrolling. A scroll now keeps the variants of the cells of the room it leaves,
+  and that room's sets until it ends; the way back takes the village's own. Seen on the New 3DS both ways, 60 fps.
