@@ -72,6 +72,8 @@ Audio requires a working 3DS DSP firmware setup. On Luma3DS, use Rosalina's
   stays as the reference for GPU CHECK and as the fallback.
 - Performance profile: selected automatically from the detected console model.
 - New 3DS: requests 804 MHz, L2 cache and access to the extra application core.
+- ZL and ZR (New 3DS): two more item buttons, set as X and Y are. OPTIONS -> INTERFACE -> ZL / ZR (`zl_zr_tabs=0|1`,
+  ITEMS by default) gives them to the bottom screen instead: ZL the tab before, ZR the next one; their items stay stored.
 - Turbo: hold the C-stick in any direction (New 3DS) or the button picked in OPTIONS -> GAME ->
   TURBO BUTTON (X or Y; `turbo_button=0|1|2`, OFF by default) and the game runs at the chosen
   2x-5x speed, on Old and New 3DS. OPTIONS -> GAME -> TURBO MODE (`turbo_mode=0|1`, HOLD by

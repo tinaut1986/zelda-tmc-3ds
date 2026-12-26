@@ -50,6 +50,7 @@
 #endif
 #include "port_second_screen.h"
 #include "port_softslots.h"
+#include "port_fuse_label.h"
 #include "port_turbo_button.h"
 #include "port_second_screen_camera.h"
 #include "port_second_screen_dungeonmap.h"
@@ -114,6 +115,8 @@ extern double Port_PPU_3DS_AverageFps(void);
 #define ITEMID_REMOTE_BOMBS 0x08
 #define ITEMID_BOW 0x09
 #define ITEMID_LIGHT_ARROW 0x0A
+#define ITEMID_LANTERN_OFF 0x0F
+#define ITEMID_LANTERN_ON 0x10
 #define ITEMID_BOTTLE1 0x1C
 #define ITEMID_DUNGEON_MAP 0x50
 #define ITEMID_COMPASS 0x51
@@ -190,6 +193,7 @@ enum {
     SS_ACT_STATES, /* STATES tab command, arg = STATES_CMD_* (bottom_compact_3ds.inc) */
     SS_ACT_DEVFTP_CANCEL, /* the install-only FTP bar's CANCEL (bottom_compact_3ds.inc) */
     SS_ACT_RETRO, /* RETROACHIEVEMENTS tab command, arg = RA_CMD_* (bottom_compact_3ds.inc) */
+    SS_ACT_SOFTLAYER, /* the sidebar's L: show its layer's items, or the plain ones again */
 #endif
 };
 
@@ -243,6 +247,7 @@ enum {
     SS_SET_COLOUR_GAMMA,      /* colour_gamma: -20..+20, one twentieth per step */
     SS_SET_COLOUR_SHADOWS,    /* colour_shadows: -50..+50, additive dark-end lift */
     SS_SET_COLOUR_MIDTONES,   /* colour_midtones: -50..+50, additive mid-lift */
+    SS_SET_Z_TABS,            /* zl_zr_tabs: ZL and ZR use items / change this screen's tab (New 3DS) */
 #endif
     SS_SET_COUNT
 };
@@ -318,6 +323,8 @@ static struct {
     uint8_t colourModePopup; /* COLOURS page: the MODE preset popup is open */
     uint8_t wholeMap;   /* map tab: whole-Hyrule view instead of follow cam */
     uint8_t armedRing;  /* 0 none, 1 = next item tap assigns A, 2 = B */
+    uint8_t softLayerPinned; /* 3DS: L tapped, its layer stays on show to assign it (port_softslots.h) */
+    uint8_t softLayerShown;  /* what the last paint showed: L pinned or held */
     int8_t floorPreview; /* plaque-selected display floor, SS_NO_FLOOR = live */
     uint32_t floorPreviewTick;
     int8_t previewBaseFloor; /* Link's floor when the preview was taken */
@@ -2414,7 +2421,7 @@ static const char* const kSettingLabels[SS_SET_COUNT] = {
     "ASPECT RATIO",     "DISPLAY STYLE",    "FRAMES",
     "GBA GRID",         "FRAME",         "NEIGHBOURS",      "WEB GUIDE",       "3D WORLD",
     "MODE",             "BRIGHTNESS",    "CONTRAST",        "SATURATION",      "GAMMA",
-    "SHADOWS",          "MIDTONES",
+    "SHADOWS",          "MIDTONES",      "ZL / ZR",
 #endif
 };
 
@@ -2702,6 +2709,12 @@ static int GetSettingState(int row, char* out, int outCap) {
             snprintf(out, (size_t)outCap, "%s", Port_TurboMode_Name(mode));
             return mode != PORT_TURBO_MODE_HOLD;
         }
+#ifdef TMC_3DS
+        case SS_SET_Z_TABS:
+            on = Port_Config_GetZTabs();
+            snprintf(out, (size_t)outCap, "%s", on ? "TABS" : "ITEMS");
+            return on;
+#endif
         case SS_SET_VOLUME: {
             int pct = GetVolumeStop();
             snprintf(out, (size_t)outCap, "%d", pct);
@@ -3803,7 +3816,7 @@ void Port_SecondScreen_PaintInto(uint32_t* pixels, int width, int height, int st
      * the armed ring's breath (blended out of cream). */
 #ifdef TMC_3DS
     Compact_ApplyThemeFromConfig();
-    FillRect(&s, 0, 0, s.w, s.h, CC_BG);
+    CBackdrop(&s, 0, 0, s.w, s.h);
 #else
     Port_SecondScreenTheme_DrawBackdrop(s.px, s.w, s.h, s.stride, 0, 0, s.w, s.h, ts);
 #endif
@@ -3897,6 +3910,9 @@ void Port_SecondScreen_PaintInto(uint32_t* pixels, int width, int height, int st
             PaintOverworld(&s, snap, &tl, mx0, my0, mx1, my1, u, tick, wholeMap, followCfg, crestCfg,
                            tick);
         }
+#ifdef TMC_3DS
+        CPictureFrame(&s, (int32_t)mx0, (int32_t)my0, (int32_t)(mx1 - mx0), (int32_t)(my1 - my0));
+#endif
     }
 
     SS_MARK(SS_PHASE_PANEL);
@@ -4381,6 +4397,13 @@ static void DispatchTap(int x, int y, int longPress) {
             sUi.questView = hit.arg;
             UI_UNLOCK();
             break;
+#ifdef TMC_3DS
+        case SS_ACT_SOFTLAYER:
+            UI_LOCK();
+            sUi.softLayerPinned = !sUi.softLayerPinned;
+            UI_UNLOCK();
+            break;
+#endif
         case SS_ACT_RING:
 #ifdef TMC_3DS
             if (TurboOwnsRing(hit.arg)) {
@@ -4404,14 +4427,20 @@ static void DispatchTap(int x, int y, int longPress) {
             armed = sUi.armedRing;
 #ifdef TMC_3DS
             if (armed == 0) armed = 1; /* nothing picked yet: A */
+            const int fixed = Port_SoftSlots_FixedSlotOf(hit.arg); /* the boots, the ocarina: on no button */
+            const int layer = sUi.softLayerShown && armed <= 4; /* ZL and ZR are the same with L */
 #else
             sUi.armedRing = 0;
 #endif
             UI_UNLOCK();
 #ifdef TMC_3DS
+            if (fixed >= 0) {
+                Compact_Toast("%s %s", Port_Text_Tr("USE IT WITH"), Port_SoftSlots_SlotName(fixed));
+                break;
+            }
             /* X and Y (armed 3 and 4) are the port's soft slots, kept outside the save (port_softslots.h); they
-             * go through the same request as A and B (slots 2 and 3), Port_EquipButton's rule on the game's
-             * thread: an item moves from the button it was on, a second tap on it changes nothing. */
+             * go through the same request as A and B (slots 2 and 3, 4-7 while L's layer is on
+             * show, and 8 and 9 for ZL and ZR), Port_EquipButton's rule on the game's thread: an item moves from the button it was on, a second tap on it changes nothing. */
             if (TurboOwnsRing(armed)) {
                 UI_LOCK();
                 sUi.armedRing = 0;
@@ -4419,8 +4448,8 @@ static void DispatchTap(int x, int y, int longPress) {
                 Compact_Toast("%s", Port_Text_Tr("TURBO BUTTON IN USE"));
                 break;
             }
-            if (armed >= 3) {
-                Port_SecondScreenState_RequestEquip(hit.arg, (uint8_t)(armed - 1));
+            if (armed >= 3 || layer) {
+                Port_SecondScreenState_RequestEquip(hit.arg, (uint8_t)(armed - 1 + (layer ? 4 : 0)));
                 break;
             }
 #endif
@@ -4521,6 +4550,14 @@ static void DispatchTap(int x, int y, int longPress) {
                 case SS_SET_TURBO_MODE:
                     Port_Config_CycleTurboMode();
                     break;
+#ifdef TMC_3DS
+                case SS_SET_Z_TABS:
+                    Port_Config_SetZTabs(!Port_Config_GetZTabs());
+                    UI_LOCK();
+                    if (sUi.armedRing > PORT_ITEM_BUTTON_ZL) sUi.armedRing = 0; /* no item button any more */
+                    UI_UNLOCK();
+                    break;
+#endif
                 case SS_SET_VOLUME: {
                     /* Cycle 0 -> 25 -> 50 -> 75 -> 100 -> 0, applied to
                      * the live mixer + persisted — the same call pair as

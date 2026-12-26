@@ -2591,16 +2591,33 @@ int Port_SecondScreenTheme_RButtonBounds(uint8_t frameId, int32_t box[4]) {
     return 1;
 }
 
+int Port_SecondScreenTheme_ActionLabelSpan(uint8_t frameId, int32_t span[2]) {
+    int32_t ink[4];
+    if (!DecodeActionLabel(frameId, ink)) {
+        return 0;
+    }
+    span[0] = ink[0] - ACTION_LABEL_MAX_W / 2;
+    span[1] = ink[2] + 1 - ACTION_LABEL_MAX_W / 2;
+    return 1;
+}
+
 int Port_SecondScreenTheme_DrawRButtonAt(uint32_t* pixels, int32_t bufW, int32_t bufH, int32_t stride,
                                          int32_t x, int32_t y, uint8_t frameId) {
-    int32_t ox, oy, ink[4], sx, sy;
+    int32_t ox, oy;
     if (pixels == NULL || !RButtonBoxOrigin(&ox, &oy) ||
         !Port_SecondScreenTheme_DrawRButton(pixels, bufW, bufH, stride, x + ox, y + oy, 2)) {
         return 0;
     }
     /* The label after the button, as TextUIElement follows ButtonUIElement in
      * the HUD's element list: its outline overlaps the button's edge. */
-    if (DecodeActionLabel(frameId, ink)) {
+    Port_SecondScreenTheme_DrawActionLabelAt(pixels, bufW, bufH, stride, x, y, frameId);
+    return 1;
+}
+
+void Port_SecondScreenTheme_DrawActionLabelAt(uint32_t* pixels, int32_t bufW, int32_t bufH, int32_t stride,
+                                              int32_t x, int32_t y, uint8_t frameId) {
+    int32_t ink[4], sx, sy;
+    if (pixels != NULL && DecodeActionLabel(frameId, ink)) {
         for (sy = ink[1]; sy <= ink[3]; sy++) {
             const int32_t py = y + sy - ACTION_LABEL_MAX_H / 2;
             if (py < 0 || py >= bufH) continue;
@@ -2613,5 +2630,4 @@ int Port_SecondScreenTheme_DrawRButtonAt(uint32_t* pixels, int32_t bufW, int32_t
             }
         }
     }
-    return 1;
 }

@@ -343,6 +343,15 @@ void BladeBrothers_StartPlayerDemonstration(Entity* this, ScriptExecutionContext
 
     if (BladeBrothers_EquippedItem) {}
     if (p = this->timer, BladeBrothers_EquippedItem[p]) {
+#ifdef TMC_3DS
+        /* The macro presses A, and the boots go on no button here (they are on L + R): straight into the save, until
+         * sub_08068BD0 puts the player's own items back. */
+        if (BladeBrothers_EquippedItem[this->timer] == ITEM_PEGASUS_BOOTS) {
+            gSave.stats.equipped[SLOT_A] = ITEM_PEGASUS_BOOTS;
+            gHUD.unk_13 = 0x7f;
+            gHUD.unk_14 = 0x7f;
+        } else
+#endif
         ForceEquipItem(BladeBrothers_EquippedItem[this->timer], EQUIP_SLOT_A);
     }
     InitPlayerMacro((PlayerMacroEntry*)BladeBrothers_PlayerMacros[this->timer]);

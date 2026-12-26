@@ -20,12 +20,18 @@
 typedef int PortDumpStateResult;
 
 /* ---- 3DS platform ---- */
-bool Platform3DS_IsNew3DS(void) { return true; }
+bool Platform3DS_IsNew3DS(void) { return getenv("OLD3DS") == NULL; }
 unsigned Platform3DS_Core1TimeLimit(void) { return 80; }
 uint64_t Platform3DS_SystemTick(void) { return 0; }
 void Port_SecondScreen_3DS_LockUI(void) {}
 void Port_SecondScreen_3DS_UnlockUI(void) {}
-bool Platform3DS_BatteryStatus(uint8_t* level, uint8_t* charging) { *level = 4; *charging = 0; return true; }
+uint64_t Platform3DS_Milliseconds(void) { return getenv("SPARK") ? (uint64_t)atoi(getenv("SPARK")) * 125u : 0; }
+bool Platform3DS_BatteryStatus(uint8_t* level, int* percent, uint8_t* charging) {
+    *percent = getenv("BATTERY") ? atoi(getenv("BATTERY")) : 84;
+    *level = (uint8_t)(*percent < 0 ? 4 : (*percent + 19) / 20);
+    *charging = getenv("CHARGING") != NULL;
+    return true;
+}
 int Platform3DS_WifiStrength(void) { return 2; }
 double Port_PPU_3DS_CurrentFps(void) { return 59.8; }
 double Port_PPU_3DS_AverageFps(void) { return 58.4; }
@@ -110,6 +116,8 @@ void Port_Config_SetTurboButton(int button) { sTurboButton = Port_TurboButton_Cl
 void Port_Config_CycleTurboButton(void) { sTurboButton = Port_TurboButton_Cycle(sTurboButton); }
 int Port_Config_GetTurboMode(void) { return Port_TurboMode_Clamp(sTurboMode); }
 void Port_Config_SetTurboMode(int mode) { sTurboMode = Port_TurboMode_Clamp(mode); }
+bool Port_Config_GetZTabs(void) { return getenv("ZTABS") != NULL; }
+void Port_Config_SetZTabs(bool on) { (void)on; }
 void Port_Config_CycleTurboMode(void) { sTurboMode = Port_TurboMode_Cycle(sTurboMode); }
 void Port_Config_SetAutosaveEnabled(bool on) { sAuto = on; }
 void Port_Config_SetColorCorrection(bool on) {
@@ -267,7 +275,9 @@ bool Port_Config_DebugFtpOn(void) { return sDbgFtp; }
 void Port_Config_SetDebugFtpOn(bool on) { sDbgFtp = on; }
 
 /* ---- X/Y soft slots (port/port_softslots.c): none assigned ---- */
-uint8_t Port_SoftSlots_GetAssignment(int slot) { (void)slot; return 0; }
+uint8_t Port_SoftSlots_GetAssignment(int slot) { return slot == 8 ? 21 : slot == 9 ? 23 : 0; }
+int Port_SoftSlots_FixedSlotOf(uint8_t itemId) { return itemId == 21 ? 8 : itemId == 23 ? 9 : -1; }
+const char* Port_SoftSlots_SlotName(int slot) { return slot == 8 ? "L+R" : "L+SELECT"; }
 void Port_SoftSlots_SetAssignment(int slot, uint8_t itemId) { (void)slot; (void)itemId; }
 
 /* ---- RetroAchievements (retro_ach.h): a logged-in account and a sample set; RA_OFF=1 shows

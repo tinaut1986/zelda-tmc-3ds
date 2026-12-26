@@ -21,7 +21,11 @@ void Port_SecondScreen_3DS_MarkSubmitted(uint32_t generation, int inGame);
 void Port_SecondScreen_3DS_PromoteSubmitted(void);
 void Port_SecondScreen_3DS_GetFrameStats(BottomFrameState3DSStats* out);
 void Port_SecondScreen_3DS_OnTap(int x, int y, int longPress);
+void Port_SecondScreen_3DS_StepTab(int step); /* ZL and ZR as the tabs' buttons: -1 or 1 */
 int Port_SecondScreen_3DS_NeedsRefresh(void);
+/* The charging battery's animation (bottom_compact_3ds.inc): a step is due; paint it over a copy of the shown picture. */
+int Port_SecondScreen_3DS_ChargeLightsDue(void);
+void Port_SecondScreen_3DS_PaintBattery(uint32_t* pixels, int width, int height, int strideInPixels);
 /* `tick` is the free-running animation tick, `paintedTick` the tick the last
  * scheduled paint used; both are required for the MAP-tab skip signature. */
 int Port_SecondScreen_3DS_NeedsPeriodicRefresh(const SecondScreenSnapshot* snap, uint32_t tick,

@@ -1647,3 +1647,30 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   draw, through a tail of the index buffer. Copying the vertices with each sprite's eye shift added, so that different depths
   shared a draw too, gained nothing (3D stayed at 50 fps) and was dropped; the rest of the 3D frame has no single large cost.
   GPU CHECK differs whenever the console shows 3D: the reference has no eye shift. Compare with the slider down.
+- **2026-12-26** Bottom screen: A, B, X and Y are round, in the game's own button style, their letter on the rim in its colour. Four
+  themes made from the game (PAUSE, PAUSE NIGHT, DIALOGUE, MINISH) join the four palettes, owner's choice to keep all of them; their
+  cells, buttons and tabs are of the theme's material too (worn stone, message window, planks: `CBox`), with marks that come from the
+  cell's label so that they do not crawl while the page scrolls.
+- **2026-12-26** L layer: while L is held, L+A, L+B, L+X and L+Y are four more item buttons, shown on both screens and assigned by
+  touch or in the pause menu (`port_softslots`; the file grew from 4 to 8 slots, old ones still load). With nothing assigned L is just
+  the game's L; facing someone who can fuse kinstones L still starts the fusion. ZL/ZR combinations are not decided.
+- **2026-12-26** L says "Fuse" when someone in front can fuse kinstones (`port_fuse_label.c`); the original only shows the thought
+  bubble. Lettered like the game's R labels, centred on the button on the bottom screen; the word in each language is the one that
+  fits beside that language's longest R label likely to appear with it (FR Unir, DE Fusion, IT Unire).
+- **2026-12-26** Battery icon: the real charge in percent inside it (`mcu::HWC`, as in the owner's Mania and CTR-3D ports), read by a
+  thread of its own. While charging the shell is lit, steadily, and one small bolt jumps out about every 2 s; the owner turned down a
+  livelier version. The bolt repaints the battery alone over a copy of the shown picture (`Port_SecondScreen_3DS_PaintBattery`).
+- **2026-12-26** The owner's name and the repository are on the bottom screen at the title and the file select, and at the end of
+  OPTIONS: copies of the game are passed on without saying where they come from.
+- **2026-12-26** L + R runs with the Pegasus Boots and L + SELECT plays the ocarina (#60), always: two fixed soft slots
+  (`PORT_SOFTSLOT_L_R`, `PORT_SOFTSLOT_L_SELECT`), so neither item goes on any other button and `Port_TidyButtons` takes them off
+  A and B in older saves. The dash is with the sword out if a sword is on any button. The Blade Brothers' dash lesson presses A, so it
+  puts the boots straight into the save's A until it ends. The soft slots are shared by every save file: a slot whose item the
+  loaded save has on A or B is hidden, not emptied.
+- **2026-12-26** The charging battery's bolt gives way to fireflies (`CFireflies`), four or five at a time: nearer to Zelda.
+- **2026-12-26** ZL and ZR are item buttons on the New 3DS (soft slots 2 and 3, buttons 8 and 9 of `Port_EquipButton`), set by
+  touch or in the pause menu. `Port_ItemButtonCount` is 8 where they are not: on an Old 3DS, and with OPTIONS -> INTERFACE ->
+  ZL / ZR on TABS (`zl_zr_tabs`, #63), where they change the bottom screen's tab; `Port_TidyButtons` hides their items then and
+  they come back with the option. The top screen's HUD does not show the two yet.
+- **2026-12-26** The sidebar, from the top: hearts, L and R, ZL and ZR (rectangles, as on the console), the diamond. With L held or
+  tapped the boots stand on R and SELECT with the ocarina comes out below, instead of a line for each combination (owner).

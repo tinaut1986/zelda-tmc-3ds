@@ -305,6 +305,9 @@ static void Port_ApplyEquipShortcut(u32 trigger_key, u32 itemId) {
 #endif
 
 static void GameMain_Update(void) {
+#ifdef TMC_3DS
+    Port_TidyButtons();
+#endif
 #ifdef PC_PORT
     /* Reborn-style item-equip shortcuts. Process BEFORE the pause-
      * menu check so L+START still opens the pause menu normally. */

@@ -114,7 +114,7 @@ set(TMC_PORT_SOURCES
     port/data_const_stubs.c port/flag_remap_generated.c port/port_rom_tables.c
     port/port_linked_stubs.c port/port_figurines.c port/port_draw.c port/port_zone_tiles.c port/port_neighbour_rooms.c
     port/port_3ds_full_view_policy.c
-    port/port_gba_mem.c port/port_hdma.c port/port_save.c port/port_softslots.c
+    port/port_gba_mem.c port/port_hdma.c port/port_save.c port/port_softslots.c port/port_fuse_label.c
     port/port_dump_state.c
     port/port_second_screen_state.c port/port_text_i18n.c
     port/port_second_screen_render.c port/port_second_screen_color.c port/port_color_grade.c port/port_second_screen_worldmap.c
@@ -325,7 +325,7 @@ ctr_generate_smdh(
     OUTPUT "${TMC_SMDH}"
     NAME "Minish Cap 3DS v${TMC_3DS_VERSION_LABEL}"
     DESCRIPTION "Native Nintendo 3DS port"
-    AUTHOR "tinaut1986 / Esteban PDN / Project Picori"
+    AUTHOR "Tinaut1986 (based on Esteban PDN / Project Picori)"
     ICON "${CMAKE_CURRENT_LIST_DIR}/assets/icon-48.png"
 )
 

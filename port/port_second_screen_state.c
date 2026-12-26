@@ -31,6 +31,8 @@
 #include "subtask.h" /* sub_080A6F40 — the map screens' hint-visibility word */
 #include "ui.h"
 #include "port_runtime_config.h"
+#include "port_softslots.h"
+#include "port_fuse_label.h"
 
 /* The HUD's per-language button-label frame offsets (data/const/ui.s),
  * declared exactly as src/ui.c declares them. */
@@ -210,7 +212,7 @@ void Port_SecondScreenState_Publish(void) {
          * doesn't own. */
         if (equipItem != 0 && GetInventoryValue(equipItem) == 1) {
 #ifdef TMC_3DS
-            Port_EquipButton(equipSlot < 4 ? equipSlot : 0, equipItem); /* A, B, X, Y */
+            Port_EquipButton(equipSlot < PORT_ITEM_BUTTONS ? equipSlot : 0, equipItem);
 #else
             ForceEquipItem(equipItem, equipSlot ? EQUIP_SLOT_B : EQUIP_SLOT_A);
 #endif
@@ -242,6 +244,12 @@ void Port_SecondScreenState_Publish(void) {
         next.equippedB = gSave.stats.equipped[SLOT_B];
         next.equippedSlotA = next.equippedA ? gItemMetaData[next.equippedA].menuSlot : 0xFF;
         next.equippedSlotB = next.equippedB ? gItemMetaData[next.equippedB].menuSlot : 0xFF;
+#ifdef TMC_3DS
+        for (int slot = 0; slot < PORT_SOFTSLOT_COUNT; slot++)
+            next.softItems[slot] = Port_SoftSlots_GetAssignment(slot);
+        next.softLayerHeld = Port_Config_SoftLayerHeld() ? 1 : 0;
+        next.canFuse = Port_FuseAvailable() ? 1 : 0;
+#endif
         next.health = gSave.stats.health;
         next.maxHealth = gSave.stats.maxHealth;
         next.topHudHidden = Port_Config_GetHideTopHud() ? 1 : 0;
