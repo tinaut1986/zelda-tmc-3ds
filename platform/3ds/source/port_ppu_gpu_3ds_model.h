@@ -393,6 +393,9 @@ typedef struct PpuGpu3DSBatch {
     /* An alpha-blended batch whose blend multiplies instead (PpuGpu3DSFrameView::bgMultiplyMask): the pixel under it
      * times (its colour + 0.25), so it always darkens what it covers, in its own tint. */
     bool multiply;
+    /* A sprite's batch whose scissor cuts nothing but what the frame's edges cut: its quads lie inside its own box, so
+     * it can share one draw, with a wider scissor, with others that draw the same way (PlanObjGroups). */
+    bool loose;
     /* Added to every vertex position by the shader. Zero except for
      * background batches that share one map-space copy of the tiles. */
     float offsetX, offsetY;
