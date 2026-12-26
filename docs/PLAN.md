@@ -1679,3 +1679,7 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   and that room's sets until it ends; the way back takes the village's own. Seen on the New 3DS both ways, 60 fps.
 - **2026-12-26** An item repeated on two buttons is hidden in the pause menu too, on both screens (`Port_TidyButtonsPaused`): a
   save state made there brought it back until play went on.
+- **2026-12-26** The console can lose the result of a `mul` when a `vmov` to a core register or an `ldr` follows at once and the
+  next instructions read both. The STATES tab drew its 54 cards on top of each other (always, with this build's code), their
+  touch areas filled the list and the tabs stopped answering; a crash on the 2DS was the same. `tools/mul_gap.py`, in front of
+  the assembler for the whole game (`platform/3ds/mul_gap.specs.in`), puts a `nop` there. The prebuilt libraries stay as they are.
