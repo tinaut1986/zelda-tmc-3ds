@@ -429,6 +429,11 @@ int Port_Config_GetTurboMode(void);
 void Port_Config_SetTurboMode(int mode);
 void Port_Config_CycleTurboMode(void);
 
+/* 3DS only: OPTIONS -> INTERFACE -> ZL / ZR (zl_zr_tabs), on a New 3DS: false (default) they use items, true they change
+ * the bottom screen's tab. */
+bool Port_Config_GetZTabs(void);
+void Port_Config_SetZTabs(bool on);
+
 /* Raw left-analog-stick reading from the first attached gamepad, in
  * the range [-1, 1] per axis (positive Y = downward on screen, matching
  * TMC's top-left coord system). Returns false with outputs untouched

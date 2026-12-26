@@ -1668,3 +1668,9 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   puts the boots straight into the save's A until it ends. The soft slots are shared by every save file: a slot whose item the
   loaded save has on A or B is hidden, not emptied.
 - **2026-12-26** The charging battery's bolt gives way to fireflies (`CFireflies`), four or five at a time: nearer to Zelda.
+- **2026-12-26** ZL and ZR are item buttons on the New 3DS (soft slots 2 and 3, buttons 8 and 9 of `Port_EquipButton`), set by
+  touch or in the pause menu. `Port_ItemButtonCount` is 8 where they are not: on an Old 3DS, and with OPTIONS -> INTERFACE ->
+  ZL / ZR on TABS (`zl_zr_tabs`, #63), where they change the bottom screen's tab; `Port_TidyButtons` hides their items then and
+  they come back with the option. The top screen's HUD does not show the two yet.
+- **2026-12-26** The sidebar, from the top: hearts, L and R, ZL and ZR (rectangles, as on the console), the diamond. With L held or
+  tapped the boots stand on R and SELECT with the ocarina comes out below, instead of a line for each combination (owner).

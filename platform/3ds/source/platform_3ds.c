@@ -97,6 +97,7 @@ static bool sAptHookRegistered;
 extern void Port_Audio_Shutdown(void);
 extern int Port_Config_GetTurboButton(void);
 extern int Port_Config_GetTurboMode(void);
+extern bool Port_Config_GetZTabs(void);
 static void PollInput(void);
 
 void Platform3DS_MarkFrameDiscontinuity(Old3DSFramePacerDiscontinuity reason) {
@@ -955,6 +956,12 @@ static void PollInput(void) {
                                           (uint32_t)(svcGetSystemTick() / (SYSCLOCK_ARM11 / 1000)));
     }
     if (hidKeysUp() & KEY_TOUCH) Port_SecondScreen_3DS_OnTouchRelease();
+    {
+        static u32 sZHeld;
+        const u32 held = (u32)Platform3DS_KeysHeld() & (KEY_ZL | KEY_ZR), pressed = held & ~sZHeld;
+        sZHeld = held;
+        if (pressed != 0 && Port_Config_GetZTabs()) Port_SecondScreen_3DS_StepTab((pressed & KEY_ZR) ? 1 : -1);
+    }
 }
 
 /* The main thread can stop advancing while audio keeps playing -- both screens

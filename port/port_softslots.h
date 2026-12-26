@@ -47,9 +47,18 @@ bool Port_SoftSlots_IsHidden(int slot);
 void Port_SoftSlots_SetHidden(unsigned mask); /* bit n: slot n */
 /* KEYINPUT (0 = pressed) without the R or SELECT that is firing one of them: no roll, no word from Ezlo. */
 uint16_t Port_SoftSlots_MaskKeys(uint16_t keyinput);
-/* The soft slot of button 0-7: A and B (0, 1) have none (-1), X, Y, then L with A, B, X and Y. */
+/* The buttons that take an item: A, B, X, Y, the four with L, and ZL and ZR, which only a New 3DS has, unless OPTIONS
+ * has them change the bottom screen's tab. */
+#define PORT_ITEM_BUTTONS 10
+#define PORT_ITEM_BUTTON_ZL 8
+extern bool Platform3DS_IsNew3DS(void);
+extern bool Port_Config_GetZTabs(void);
+static inline int Port_ItemButtonCount(void) {
+    return Platform3DS_IsNew3DS() && !Port_Config_GetZTabs() ? PORT_ITEM_BUTTONS : PORT_ITEM_BUTTON_ZL;
+}
+/* The soft slot of one of them: A and B (0, 1) have none (-1). */
 static inline int Port_SoftSlots_OfButton(int button) {
-    return button < 2 ? -1 : button < 4 ? button - 2 : button;
+    return button < 2 ? -1 : button < 4 ? button - 2 : button < PORT_ITEM_BUTTON_ZL ? button : button - 6;
 }
 #else
 #define PORT_SOFTSLOT_COUNT 4

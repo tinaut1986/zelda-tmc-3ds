@@ -247,6 +247,7 @@ enum {
     SS_SET_COLOUR_GAMMA,      /* colour_gamma: -20..+20, one twentieth per step */
     SS_SET_COLOUR_SHADOWS,    /* colour_shadows: -50..+50, additive dark-end lift */
     SS_SET_COLOUR_MIDTONES,   /* colour_midtones: -50..+50, additive mid-lift */
+    SS_SET_Z_TABS,            /* zl_zr_tabs: ZL and ZR use items / change this screen's tab (New 3DS) */
 #endif
     SS_SET_COUNT
 };
@@ -2420,7 +2421,7 @@ static const char* const kSettingLabels[SS_SET_COUNT] = {
     "ASPECT RATIO",     "DISPLAY STYLE",    "FRAMES",
     "GBA GRID",         "FRAME",         "NEIGHBOURS",      "WEB GUIDE",       "3D WORLD",
     "MODE",             "BRIGHTNESS",    "CONTRAST",        "SATURATION",      "GAMMA",
-    "SHADOWS",          "MIDTONES",
+    "SHADOWS",          "MIDTONES",      "ZL / ZR",
 #endif
 };
 
@@ -2708,6 +2709,12 @@ static int GetSettingState(int row, char* out, int outCap) {
             snprintf(out, (size_t)outCap, "%s", Port_TurboMode_Name(mode));
             return mode != PORT_TURBO_MODE_HOLD;
         }
+#ifdef TMC_3DS
+        case SS_SET_Z_TABS:
+            on = Port_Config_GetZTabs();
+            snprintf(out, (size_t)outCap, "%s", on ? "TABS" : "ITEMS");
+            return on;
+#endif
         case SS_SET_VOLUME: {
             int pct = GetVolumeStop();
             snprintf(out, (size_t)outCap, "%d", pct);
@@ -4421,7 +4428,7 @@ static void DispatchTap(int x, int y, int longPress) {
 #ifdef TMC_3DS
             if (armed == 0) armed = 1; /* nothing picked yet: A */
             const int fixed = Port_SoftSlots_FixedSlotOf(hit.arg); /* the boots, the ocarina: on no button */
-            const int layer = sUi.softLayerShown;
+            const int layer = sUi.softLayerShown && armed <= 4; /* ZL and ZR are the same with L */
 #else
             sUi.armedRing = 0;
 #endif
@@ -4432,8 +4439,8 @@ static void DispatchTap(int x, int y, int longPress) {
                 break;
             }
             /* X and Y (armed 3 and 4) are the port's soft slots, kept outside the save (port_softslots.h); they
-             * go through the same request as A and B (slots 2 and 3, and 4-7 while L's layer is on show), Port_EquipButton's rule on the game's
-             * thread: an item moves from the button it was on, a second tap on it changes nothing. */
+             * go through the same request as A and B (slots 2 and 3, 4-7 while L's layer is on
+             * show, and 8 and 9 for ZL and ZR), Port_EquipButton's rule on the game's thread: an item moves from the button it was on, a second tap on it changes nothing. */
             if (TurboOwnsRing(armed)) {
                 UI_LOCK();
                 sUi.armedRing = 0;
@@ -4543,6 +4550,14 @@ static void DispatchTap(int x, int y, int longPress) {
                 case SS_SET_TURBO_MODE:
                     Port_Config_CycleTurboMode();
                     break;
+#ifdef TMC_3DS
+                case SS_SET_Z_TABS:
+                    Port_Config_SetZTabs(!Port_Config_GetZTabs());
+                    UI_LOCK();
+                    if (sUi.armedRing > PORT_ITEM_BUTTON_ZL) sUi.armedRing = 0; /* no item button any more */
+                    UI_UNLOCK();
+                    break;
+#endif
                 case SS_SET_VOLUME: {
                     /* Cycle 0 -> 25 -> 50 -> 75 -> 100 -> 0, applied to
                      * the live mixer + persisted — the same call pair as

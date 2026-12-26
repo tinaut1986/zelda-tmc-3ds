@@ -20,7 +20,7 @@
 typedef int PortDumpStateResult;
 
 /* ---- 3DS platform ---- */
-bool Platform3DS_IsNew3DS(void) { return true; }
+bool Platform3DS_IsNew3DS(void) { return getenv("OLD3DS") == NULL; }
 unsigned Platform3DS_Core1TimeLimit(void) { return 80; }
 uint64_t Platform3DS_SystemTick(void) { return 0; }
 void Port_SecondScreen_3DS_LockUI(void) {}
@@ -116,6 +116,8 @@ void Port_Config_SetTurboButton(int button) { sTurboButton = Port_TurboButton_Cl
 void Port_Config_CycleTurboButton(void) { sTurboButton = Port_TurboButton_Cycle(sTurboButton); }
 int Port_Config_GetTurboMode(void) { return Port_TurboMode_Clamp(sTurboMode); }
 void Port_Config_SetTurboMode(int mode) { sTurboMode = Port_TurboMode_Clamp(mode); }
+bool Port_Config_GetZTabs(void) { return getenv("ZTABS") != NULL; }
+void Port_Config_SetZTabs(bool on) { (void)on; }
 void Port_Config_CycleTurboMode(void) { sTurboMode = Port_TurboMode_Cycle(sTurboMode); }
 void Port_Config_SetAutosaveEnabled(bool on) { sAuto = on; }
 void Port_Config_SetColorCorrection(bool on) {

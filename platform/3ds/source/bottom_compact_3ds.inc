@@ -647,7 +647,7 @@ CC_COLD static void CGameLetter(const SSurf* s, int32_t x, int32_t y, char lette
     } kLetters[] = {
         { 'A', { 0x0C, 0x12, 0x12, 0x1E, 0x12 } }, { 'B', { 0x1C, 0x12, 0x1C, 0x12, 0x1C } },
         { 'X', { 0x11, 0x0A, 0x04, 0x0A, 0x11 } }, { 'Y', { 0x11, 0x0A, 0x04, 0x04, 0x04 } },
-        { 'L', { 0x10, 0x10, 0x10, 0x10, 0x1E } }, { 'R', { 0x1C, 0x12, 0x1C, 0x14, 0x12 } },
+        { 'Z', { 0x1E, 0x02, 0x0C, 0x10, 0x1E } }, { 'L', { 0x10, 0x10, 0x10, 0x10, 0x1E } }, { 'R', { 0x1C, 0x12, 0x1C, 0x14, 0x12 } },
     };
     for (size_t i = 0; i < sizeof(kLetters) / sizeof(kLetters[0]); i++) {
         if (kLetters[i].letter != letter) continue;
@@ -658,11 +658,13 @@ CC_COLD static void CGameLetter(const SSurf* s, int32_t x, int32_t y, char lette
 }
 
 /* The game's small A bubble with its face in the button's colour (A red, B yellow, X blue, Y green, as on the consoles
- * that colour them) and a white letter; `button` 4 is L and 5 is R, in the bubble's own grey. (cx, cy) is its centre. */
+ * that colour them) and a white letter; `button` 4 is L and 5 is R, in the bubble's own grey. (cx, cy) is its centre. X and
+ * Y are 5 pixels wide, so their bubble goes without one of its middle columns: they could not be centred in it else. */
 CC_COLD static void CButtonBadge(const SSurf* s, int32_t cx, int32_t cy, int button) {
     static const uint32_t kBadge[4] = { RGB(208, 40, 48), RGB(224, 152, 0), RGB(32, 96, 216), RGB(24, 144, 64) };
     static const char kName[6] = { 'A', 'B', 'X', 'Y', 'L', 'R' };
     const uint32_t color = button < 4 ? kBadge[button] : CC_GAME_FACE;
+    const int32_t odd = button == 2 || button == 3;
     const SecondScreenThemeSprite* bubble = Port_SecondScreenTheme_Get(SST_BUTTON_A);
     if (bubble && bubble->px && bubble->w == 16 && bubble->h == 16) {
         const uint32_t face = bubble->px[5 * 16 + 7], soft = bubble->px[3 * 16 + 5];
@@ -674,50 +676,63 @@ CC_COLD static void CButtonBadge(const SSurf* s, int32_t cx, int32_t cy, int but
                 const int32_t ex = 2 * x - 15, ey = 2 * y - 16;
                 if ((c == face && ex * ex + ey * ey <= 90) || (x >= 7 && x < 11 && y >= 6 && y < 11)) c = color;
                 else if (c == soft && button < 4) c = MixColor(CC_GAME_RING, color, 110);
-                FillRect(s, cx - 8 + x, cy - 8 + y, cx - 7 + x, cy - 7 + y, c);
+                if (odd && x == 8) continue;
+                const int32_t px = cx - 8 + x - (odd && x > 8);
+                FillRect(s, px, cy - 8 + y, px + 1, cy - 7 + y, c);
             }
     } else { /* no ROM art */
         CDisc(s, cx, cy, 6, RGB(16, 16, 24));
         CDisc(s, cx, cy, 5, color);
     }
-    CGameLetter(s, cx - 2, cy - 2, kName[button], button < 4 ? RGB(255, 255, 255) : CC_GAME_OUT_MID);
+    CGameLetter(s, cx - 2 - odd, cy - 2, kName[button], button < 4 ? RGB(255, 255, 255) : CC_GAME_OUT_MID);
 }
 
-/* SELECT: the same bubble drawn out to hold "SEL". (cx, cy) is its centre, and CC_SELECT_W its ink's width. */
-enum { CC_SELECT_W = 21 };
-CC_COLD static void CSelectBadge(const SSurf* s, int32_t cx, int32_t cy) {
-    enum { W = CC_SELECT_W + 4 };
-    static const uint8_t kRows[5] = { 0x7, 0x4, 0x7, 0x1, 0x7 }; /* S; the E and the L below */
-    static const uint8_t kRowsE[5] = { 0x7, 0x4, 0x6, 0x4, 0x7 }, kRowsL[5] = { 0x4, 0x4, 0x4, 0x4, 0x7 };
-    const uint8_t* const letters[3] = { kRows, kRowsE, kRowsL };
-    const int32_t x0 = cx - W / 2;
+/* The same bubble drawn out to `w` pixels, with a word in 3x5 letters. (cx, cy) is its centre. */
+CC_COLD static void CPillBadge(const SSurf* s, int32_t cx, int32_t cy, int32_t w, const char* word) {
+    static const struct {
+        char letter;
+        uint8_t rows[5];
+    } kLetters[] = { { 'S', { 7, 4, 7, 1, 7 } }, { 'E', { 7, 4, 6, 4, 7 } }, { 'L', { 4, 4, 4, 4, 7 } },
+                     { 'Z', { 7, 1, 2, 4, 7 } }, { 'R', { 6, 5, 6, 5, 5 } }, { 'C', { 7, 4, 4, 4, 7 } },
+                     { 'T', { 7, 2, 2, 2, 2 } } };
+    const int32_t x0 = cx - w / 2;
     const SecondScreenThemeSprite* bubble = Port_SecondScreenTheme_Get(SST_BUTTON_A);
     if (bubble && bubble->px && bubble->w == 16 && bubble->h == 16) {
         for (int32_t y = 0; y < 16; y++)
-            for (int32_t x = 0; x < W; x++) {
-                const int32_t bx = x < 8 ? x : x >= W - 8 ? x - (W - 16) : 8;
+            for (int32_t x = 0; x < w; x++) {
+                const int32_t bx = x < 8 ? x : x >= w - 8 ? x - (w - 16) : 8;
                 uint32_t c = bubble->px[y * 16 + bx];
                 if (c == 0) continue;
                 if (bx >= 7 && bx < 11 && y >= 6 && y < 11) c = CC_GAME_FACE; /* the A */
                 FillRect(s, x0 + x, cy - 8 + y, x0 + x + 1, cy - 7 + y, c);
             }
     } else { /* no ROM art */
-        CBox(s, x0 + 2, cy - 6, CC_SELECT_W, 12, CC_GAME_FACE, CC_GAME_OUT_MID);
+        CBox(s, x0 + 3, cy - 6, w - 6, 12, CC_GAME_FACE, CC_GAME_OUT_MID);
     }
-    for (int l = 0; l < 3; l++)
-        for (int32_t gy = 0; gy < 5; gy++)
-            for (int32_t gx = 0; gx < 3; gx++)
-                if (letters[l][gy] & (4u >> gx)) {
-                    const int32_t px = cx - 6 + l * 4 + gx, py = cy - 2 + gy;
-                    FillRect(s, px, py, px + 1, py + 1, CC_GAME_OUT_MID);
-                }
+    int32_t lx = cx - ((int32_t)strlen(word) * 4 - 1) / 2;
+    for (; *word != 0; word++, lx += 4)
+        for (size_t l = 0; l < sizeof(kLetters) / sizeof(kLetters[0]); l++)
+            for (int32_t i = 0; kLetters[l].letter == *word && i < 15; i++)
+                if (kLetters[l].rows[i / 3] & (4u >> (i % 3)))
+                    FillRect(s, lx + i % 3, cy - 2 + i / 3, lx + i % 3 + 1, cy - 1 + i / 3, CC_GAME_OUT_MID);
+}
+
+/* SELECT on an item, about as wide as R. */
+static void CSelectBadge(const SSurf* s, int32_t cx, int32_t cy) {
+    CPillBadge(s, cx, cy, 29, "SEL");
+}
+
+/* ZL (`right` 0) and ZR on an item. */
+enum { CC_Z_BADGE_W = 19 };
+static void CZBadge(const SSurf* s, int32_t cx, int32_t cy, int right) {
+    CPillBadge(s, cx, cy, CC_Z_BADGE_W, right ? "ZR" : "ZL");
 }
 
 /* L with R (`combo` 0) or with SELECT (1), side by side, the first centred on (cx, cy). */
 CC_COLD static void CComboBadges(const SSurf* s, int32_t cx, int32_t cy, int combo) {
     CButtonBadge(s, cx, cy, 4);
     if (combo == 0) CButtonBadge(s, cx + 11, cy, 5);
-    else CSelectBadge(s, cx + 16, cy);
+    else CSelectBadge(s, cx + 18, cy);
 }
 
 /* L: the game's R mirrored, with its own letter. Lit while its layer of items is on show, and down while L is held. */
@@ -1005,11 +1020,25 @@ CC_COLD static void CBarDress(const SSurf* s, int32_t ty) {
     }
 }
 
+static const uint8_t kCcTabs[7] = { SS_TAB_MAP,   SS_TAB_ITEMS, SS_TAB_QUEST, SS_TAB_STATES,
+                                    SS_TAB_RETRO, SS_TAB_SETTINGS, SS_TAB_DEBUG };
+
+/* Where to tap for the tab after (`step` 1) or before (-1) the open one, round the ends. */
+CC_COLD void Port_SecondScreen_TabStepAt(int step, int* x, int* y) {
+    const int n = CompactTabCount();
+    int at = 0;
+    UI_LOCK();
+    for (int i = 0; i < n; i++)
+        if (kCcTabs[i] == sUi.tab) at = i;
+    UI_UNLOCK();
+    at = (at + step + n) % n;
+    *x = CC_TAB_X0 + at * CC_TAB_STEP + CC_TAB_W / 2;
+    *y = CcTabY(240) + CC_TAB_H / 2;
+}
+
 static void Compact_PaintTabBar(const SSurf* s, TargetList* tl, int activeTab, int settingsPage) {
     static const char* const* const kIcons[7] = { kIconMap,    kIconItems,   kIconQuest,
                                                   kIconStates, kIconRetro,   kIconOptions, kIconDebug };
-    static const uint8_t kTabs[7] = { SS_TAB_MAP,    SS_TAB_ITEMS,    SS_TAB_QUEST,
-                                      SS_TAB_STATES, SS_TAB_RETRO,    SS_TAB_SETTINGS, SS_TAB_DEBUG };
     int n = CompactTabCount();
     int32_t ty = CcTabY(s->h);
     FillRect(s, 0, ty, s->w, ty + CC_TAB_H, CC_BAR);
@@ -1022,12 +1051,12 @@ static void Compact_PaintTabBar(const SSurf* s, TargetList* tl, int activeTab, i
     (void)settingsPage;
     for (int i = 0; i < n; i++) {
         int32_t x = CC_TAB_X0 + i * CC_TAB_STEP;
-        int on = activeTab == kTabs[i];
+        int on = activeTab == kCcTabs[i];
         sCcSeed = 0x9E3779B9u * (uint32_t)(i + 1);
         CBox(s, x, ty + 2, CC_TAB_W, CC_TAB_H - 4, on ? CC_TAB_ON : CC_TAB, on ? CC_TAB_ON_EDGE : CC_TAB_EDGE);
         CIcon(s, x + CC_TAB_W / 2, ty + CC_TAB_H / 2, kIcons[i], on ? CC_TAB_ON_TEXT : CC_DIM);
         AddTarget(tl, (float)x, (float)ty, (float)(x + CC_TAB_W + 2), (float)(ty + CC_TAB_H), SS_ACT_TAB,
-                  kTabs[i]);
+                  kCcTabs[i]);
     }
     /* The theme is picked in OPTIONS (THEME); the tab bar has no shortcut. */
 }
@@ -1257,6 +1286,7 @@ static void Compact_PaintOptions(const SSurf* s, TargetList* tl) {
         CCell(t, tl, x, y, w, CC_CELL_H, "TABS", sCcTabsBottom ? "BOTTOM" : "TOP", CC_TEXT, SS_ACT_TABS, 0);
     }
     CSettingCellAt(t, tl, y, 2, 1, "SHOW FPS", SS_SET_SHOW_FPS);
+    if (Platform3DS_IsNew3DS()) CSettingCellAt(t, tl, y, 3, 1, "ZL / ZR", SS_SET_Z_TABS);
     y += OPT_ROW_H;
 
     COptTitle(t, y, "SYSTEM");
@@ -2364,11 +2394,51 @@ static void Compact_MapFrame(const SSurf* s, int32_t x, int32_t y, int32_t w, in
  * equip slots), 2 X, 3 Y (the port's soft slots, port_softslots.h); with `layer`, the four of L held. */
 enum { CC_ROUND_R = 15 };
 
+/* ZL (`right` 0) and ZR: rectangles with slightly round corners, as on the console, in the same finish as the round
+ * buttons; the letters at the outer side of the item. (x, y) is its top left. */
+enum { CC_Z_W = 33, CC_Z_H = 22, CC_Z_ITEM = 14 /* the item's column in ZL */ };
+CC_COLD static void CZButton(const SSurf* s, int32_t x, int32_t y, int right, int selected) {
+    uint8_t depth[CC_Z_H + 2][CC_Z_W + 2]; /* how far in a pixel is: 1 the outline, 0 outside */
+    memset(depth, 0, sizeof(depth));
+    for (int32_t j = 0; j < CC_Z_H; j++)
+        for (int32_t i = 0; i < CC_Z_W; i++) {
+            const int32_t a = i < CC_Z_W - 1 - i ? i : CC_Z_W - 1 - i, b = j < CC_Z_H - 1 - j ? j : CC_Z_H - 1 - j;
+            if (a + b < 3) continue; /* a corner */
+            depth[j + 1][i + 1] = 5;
+        }
+    for (int k = 1; k < 5; k++)
+        for (int32_t j = 1; j <= CC_Z_H; j++)
+            for (int32_t i = 1; i <= CC_Z_W; i++)
+                if (depth[j][i] == 5 && (depth[j - 1][i] == k - 1 || depth[j + 1][i] == k - 1 ||
+                                         depth[j][i - 1] == k - 1 || depth[j][i + 1] == k - 1))
+                    depth[j][i] = (uint8_t)k;
+    const uint32_t fill[6] = { 0, 0, selected ? RGB(248, 208, 56) : CC_GAME_RING, selected ? RGB(248, 168, 24) : CC_GAME_RING,
+                               CC_GAME_SOFT, CC_GAME_FACE };
+    for (int32_t j = CC_Z_H + 1; j >= 0; j--) /* its shadow, two pixels down */
+        for (int32_t i = 0; i < CC_Z_W; i++) {
+            const int k = j < CC_Z_H ? depth[j + 1][i + 1] : 0;
+            uint32_t c;
+            if (k > 1) c = fill[k];
+            else if (k == 1) c = j * 5 < CC_Z_H ? CC_GAME_OUT_TOP : j * 5 < 3 * CC_Z_H ? CC_GAME_OUT_MID : RGB(0, 0, 0);
+            else if (j >= 1 && depth[j][i + 1] != 0) c = RGB(0, 0, 0);
+            else if (j >= 2 && depth[j - 1][i + 1] != 0) c = CC_GAME_OUT_MID;
+            else continue;
+            FillRect(s, x + i, y + j, x + i + 1, y + j + 1, c);
+        }
+    const int32_t lx = x + (right ? CC_Z_W - 13 : 4), ly = y + CC_Z_H / 2 - 2;
+    CGameLetter(s, lx, ly, 'Z', CC_GAME_OUT_MID);
+    CGameLetter(s, lx + 5, ly, right ? 'R' : 'L', CC_GAME_OUT_MID);
+}
+
 CC_COLD static void Compact_EquipButton(const SSurf* s, const SecondScreenSnapshot* snap, TargetList* tl, int32_t cx,
                                 int32_t cy, int button, int selected, int layer) {
     const int32_t r = CC_ROUND_R;
     /* The selected button: where the items tapped in ITEMS go. */
-    CRoundButton(s, cx, cy, r, selected);
+    const int z = button - PORT_ITEM_BUTTON_ZL; /* ZL and ZR have their letters beside the item */
+    const int32_t iconX = z < 0 ? cx - 7 : cx - CC_Z_W / 2 + (z ? CC_Z_W - 16 - CC_Z_ITEM : CC_Z_ITEM);
+    const int32_t iconY = z < 0 ? cy - 7 : cy - 8;
+    if (z >= 0) CZButton(s, cx - CC_Z_W / 2, cy - CC_Z_H / 2, z, selected);
+    else CRoundButton(s, cx, cy, r, selected);
     const int slot = Port_SoftSlots_OfButton(button + (layer ? 4 : 0));
     uint8_t itemId = slot >= 0 ? Port_SoftSlots_GetAssignment(slot) : button == 0 ? snap->equippedA : snap->equippedB;
     if (itemId >= ITEMID_BOTTLE1 && itemId < ITEMID_BOTTLE1 + 4) {
@@ -2380,10 +2450,11 @@ CC_COLD static void Compact_EquipButton(const SSurf* s, const SecondScreenSnapsh
          * screen's X/Y button (the toast says why a tap does nothing). */
         Port_SecondScreenRender_DrawTurboIcon(s->px, s->w, s->h, s->stride, cx - 7, cy - 7, 1);
     } else if (itemId != 0) {
-        Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, cx - 7, cy - 7, 1, itemId);
-        DrawItemAmmoFraction(s, snap, itemId, cx - 12, cy + 4, 16);
+        Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, iconX, iconY, 1, itemId);
+        DrawItemAmmoFraction(s, snap, itemId, z < 0 ? cx - 12 : iconX - 1, iconY + (z < 0 ? 11 : 9), 16);
     }
-    AddTarget(tl, (float)(cx - r), (float)(cy - r), (float)(cx + r + 1), (float)(cy + r + 1), SS_ACT_RING,
+    const int32_t hw = z < 0 ? r : CC_Z_W / 2, hh = z < 0 ? r : CC_Z_H / 2;
+    AddTarget(tl, (float)(cx - hw), (float)(cy - hh), (float)(cx + hw + 1), (float)(cy + hh + 1), SS_ACT_RING,
               (uint8_t)(button + 1));
 }
 
@@ -2396,6 +2467,10 @@ static int32_t Compact_HeartEdgeInk(const SecondScreenThemeSprite* edge) {
             if (edge->px[r * edge->w + c] != 0) /* BlitSprite's transparency */
                 return edge->w - c;
     return 0;
+}
+
+static int CHasItem(const SecondScreenSnapshot* snap, uint8_t itemId) {
+    return ((snap->inventory[itemId >> 2] >> ((itemId & 3) * 2)) & 3) != 0;
 }
 
 static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* snap, TargetList* tl, int32_t x,
@@ -2441,7 +2516,8 @@ static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* sna
     UI_UNLOCK();
     /* The charge meter while the HUD is hidden, else L and R at the sidebar's two edges, each with what it does now over
      * its middle, or as near as the edge lets it: R the game's own label (SPEAK, READ, LIFT...), L a fusion. */
-    const int32_t shoulderL = x, shoulderR = x + w;
+    const uint8_t bootsId = Port_SoftSlots_GetAssignment(PORT_SOFTSLOT_L_R);
+    const int32_t shoulderL = x + 2, shoulderR = x + w; /* L clear of the line some themes have at x - 1 */
     if (Port_SecondScreenChargeVisible(snap)) {
         const int steps = Port_SecondScreenChargeSteps(snap);
         const int32_t cell = (iw - 9) / 10;
@@ -2465,7 +2541,10 @@ static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* sna
             CTextCentered(s, rx + rw / 2, by + 4, CC_TEXT, "R");
         }
         int32_t labelR = shoulderR; /* where R's label starts */
-        if (Port_SecondScreenTheme_ActionLabelSpan(snap->rActionFrame, span)) {
+        if (layer && CHasItem(snap, bootsId)) {
+            /* With L it runs: the boots over its face, the letter clear of them. */
+            Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, shoulderR - CC_SHOULDER_W - 2, by - 3, 1, bootsId);
+        } else if (Port_SecondScreenTheme_ActionLabelSpan(snap->rActionFrame, span)) {
             const int32_t lw = span[1] - span[0];
             labelR = shoulderR - CC_SHOULDER_W / 2 - lw / 2;
             if (labelR + lw > s->w - 1) labelR = s->w - 1 - lw; /* the screen's edge */
@@ -2478,22 +2557,27 @@ static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* sna
     }
     cy += 22;
 
-    /* A, B, X and Y as the console has them: a diamond, X on top, Y left,
+    /* ZL and ZR where there are and if they are not the tabs' (OPTIONS), then A, B, X and Y as the console has them: a diamond, X on top, Y left,
      * A right, B below. */
     {
         const int selected = armedRing != 0 ? armedRing : 1; /* A until another is picked */
-        const int32_t r = CC_ROUND_R, mid = ix + iw / 2, dy = 28, top = cy + r;
+        const int32_t r = CC_ROUND_R, mid = ix + iw / 2 + 1, dy = 28;
+        if (Port_ItemButtonCount() > PORT_ITEM_BUTTON_ZL) {
+            for (int z = 0; z < 2; z++)
+                Compact_EquipButton(s, snap, tl, z ? mid + 1 + CC_Z_W / 2 : mid - 1 - CC_Z_W / 2, cy + CC_Z_H / 2, PORT_ITEM_BUTTON_ZL + z,
+                                    selected == PORT_ITEM_BUTTON_ZL + z + 1, 0);
+            cy += CC_Z_H + 3;
+        }
+        const int32_t top = cy + r;
         const int32_t bx[4] = { mid + r + 1, mid, mid, mid - r - 1 }, by[4] = { top + dy, top + 2 * dy, top, top + dy };
         for (int b = 0; b < 4; b++) Compact_EquipButton(s, snap, tl, bx[b], by[b], b, selected == b + 1, layer);
         for (int b = 0; b < 4; b++) CButtonBadge(s, bx[b] - 10, by[b] - 10, b); /* after them all: they overlap */
-        /* Below, the boots' and the ocarina's own combinations, once Link has them: always the same, nothing to tap. */
-        cy = top + 2 * dy + r + 11;
-        for (int c = 0; c < 2; c++) {
-            const uint8_t itemId = Port_SoftSlots_GetAssignment(PORT_SOFTSLOT_L_R + c);
-            if (((snap->inventory[itemId >> 2] >> ((itemId & 3) * 2)) & 3) == 0) continue;
-            const int32_t col = c == 0 ? ix + 15 : ix + iw - 17;
-            CComboBadges(s, c == 0 ? col - 5 : col - 10, cy, c);
-            Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, col - 8, cy + 7, 1, itemId);
+        /* With L, SELECT plays the ocarina: below, where the console has it. Nothing to tap. */
+        const uint8_t ocarinaId = Port_SoftSlots_GetAssignment(PORT_SOFTSLOT_L_SELECT);
+        if (layer && CHasItem(snap, ocarinaId)) {
+            const int32_t sy = by[1] + r + 9;
+            CPillBadge(s, mid - 10, sy, 35, "SELECT");
+            Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, mid + 10, sy - 7, 1, ocarinaId);
         }
     }
 
@@ -2591,6 +2675,12 @@ static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap,
                          !Port_TurboButton_OwnsSoftSlot(turboButton, b - 2);
             anyLayer |= onLayer[b];
         }
+        bool onZ[2]; /* ZL and ZR */
+        for (int z = 0; z < 2; z++) {
+            const uint8_t soft = Port_SoftSlots_GetAssignment(Port_SoftSlots_OfButton(PORT_ITEM_BUTTON_ZL + z));
+            onZ[z] = itemId != 0 && (itemId == soft || (itemId == ITEMID_LANTERN_ON && soft == ITEMID_LANTERN_OFF));
+            anyLayer |= onZ[z];
+        }
         const int fixed = Port_SoftSlots_FixedSlotOf(itemId); /* the boots and the ocarina: always on theirs */
         if (equippedA || equippedB || onX || onY || anyLayer || fixed >= 0) edge = CC_ACCENT;
         if (slot == pulseSlot) edge = (tick / 12u) & 1u ? CC_WARN : CC_ACCENT;
@@ -2607,7 +2697,7 @@ static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap,
         const int32_t ix = x + (cell - 16 * scale) / 2, iy = y + (cell - 16 * scale) / 2 - 2;
         Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, ix, iy, scale, iconId);
         DrawItemAmmoFraction(s, snap, itemId, x + 2, y + cell - 10, cell - 4); /* "18/30", the bag's size too */
-        /* Its button, along the top: A, B, X or Y, or L and one of them. */
+        /* Its button, along the top: A, B, X or Y, L and one of them, or ZL or ZR. */
         int32_t bx = x + 7;
         if (fixed >= 0) CComboBadges(s, bx, y + 7, fixed - PORT_SOFTSLOT_L_R);
         for (int b = 0; itemId != 0 && b < 4; b++) {
@@ -2615,6 +2705,11 @@ static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap,
             CButtonBadge(s, bx, y + 7, 4);
             CButtonBadge(s, bx + 11, y + 7, b);
             bx += 23;
+        }
+        for (int z = 0; z < 2; z++) {
+            if (!onZ[z]) continue;
+            CZBadge(s, bx + 2, y + 7, z);
+            bx += 16;
         }
         const bool on[4] = { equippedA, equippedB, onX, onY };
         for (int b = 0; b < 4; b++) {

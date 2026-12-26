@@ -370,12 +370,12 @@ bool Port_SoftSlots_LayerAllowed(void) {
  * unequipped that way). The same item is the same menu slot, as ForceEquipItem compares them (the lantern lit or not,
  * each bottle). A soft slot keeps the lantern unlit. */
 void Port_EquipButton(u32 button, u32 itemId) {
-    enum { BUTTONS = 8 };
-    u32 items[BUTTONS], before[BUTTONS];
+    const u32 buttons = (u32)Port_ItemButtonCount();
+    u32 items[PORT_ITEM_BUTTONS], before[PORT_ITEM_BUTTONS];
     bool32 moved = FALSE;
     u32 i;
 
-    if (itemId - 1 >= 0x1f || button >= BUTTONS || Port_SoftSlots_FixedSlotOf((u8)itemId) >= 0) {
+    if (itemId - 1 >= 0x1f || button >= buttons || Port_SoftSlots_FixedSlotOf((u8)itemId) >= 0) {
         return; /* the boots and the ocarina are on L + R and L + SELECT only */
     }
     /* A button taken by the turbo is not an item button: nothing is assigned
@@ -386,13 +386,13 @@ void Port_EquipButton(u32 button, u32 itemId) {
     }
     items[0] = gSave.stats.equipped[EQUIP_SLOT_A];
     items[1] = gSave.stats.equipped[EQUIP_SLOT_B];
-    for (i = 2; i < BUTTONS; i++) {
+    for (i = 2; i < buttons; i++) {
         items[i] = Port_SoftSlots_GetAssignment(Port_SoftSlots_OfButton((int)i));
     }
-    for (i = 0; i < BUTTONS; i++) {
+    for (i = 0; i < buttons; i++) {
         before[i] = items[i];
     }
-    for (i = 0; i < BUTTONS; i++) {
+    for (i = 0; i < buttons; i++) {
         if (i != button && items[i] != 0 && items[i] < 0x80 &&
             gItemMetaData[items[i]].menuSlot == gItemMetaData[itemId].menuSlot) {
             /* An item moved away from the turbo's button does not swap the
@@ -406,17 +406,17 @@ void Port_EquipButton(u32 button, u32 itemId) {
         }
     }
     items[button] = itemId;
-    for (i = 2; i < BUTTONS; i++) {
+    for (i = 2; i < buttons; i++) {
         if (items[i] == ITEM_LANTERN_ON) {
             items[i] = ITEM_LANTERN_OFF;
         }
     }
     gSave.stats.equipped[EQUIP_SLOT_A] = items[0];
     gSave.stats.equipped[EQUIP_SLOT_B] = items[1];
-    for (i = 0; i < BUTTONS; i++) {
+    for (i = 0; i < buttons; i++) {
         moved |= gItemMetaData[items[i] & 0x7f].menuSlot != gItemMetaData[before[i] & 0x7f].menuSlot;
     }
-    for (i = 2; i < BUTTONS; i++) {
+    for (i = 2; i < buttons; i++) {
         /* Once the player moves something, what this save hid (Port_TidyButtons) is really off its slot: it would come
          * back as a second one. */
         const int soft = Port_SoftSlots_OfButton((int)i);
@@ -434,19 +434,19 @@ void Port_EquipButton(u32 button, u32 itemId) {
  * an item that is on a soft slot too: the slot hides it while in this save. The boots and the ocarina come off any button, as saves from
  * before L + R and L + SELECT have them there. Not during a macro: a Blade Brother equips the boots to show the dash. */
 void Port_TidyButtons(void) {
-    enum { BUTTONS = 8 };
-    u32 items[BUTTONS];
+    const u32 buttons = (u32)Port_ItemButtonCount();
+    u32 items[PORT_ITEM_BUTTONS];
     u32 i, j;
-    u32 hidden = 0;
+    u32 hidden = buttons == PORT_ITEM_BUTTONS ? 0 : 3u << 2; /* ZL and ZR, from a file of a New 3DS */
 
     if (!Port_SoftSlots_LayerAllowed() || gPlayerState.controlMode != CONTROL_ENABLED ||
         gPlayerState.playerInput.playerMacro != NULL) {
         return;
     }
-    for (i = 0; i < BUTTONS; i++) {
+    for (i = 0; i < buttons; i++) {
         items[i] = i < 2 ? gSave.stats.equipped[i] : Port_SoftSlots_GetStored(Port_SoftSlots_OfButton((int)i));
     }
-    for (i = 0; i < BUTTONS; i++) {
+    for (i = 0; i < buttons; i++) {
         bool32 drop = items[i] != 0 && Port_SoftSlots_FixedSlotOf((u8)items[i]) >= 0;
         for (j = 0; j < i && !drop; j++) {
             drop = i >= 2 && items[i] != 0 && items[i] < 0x80 && items[j] != 0 && items[j] < 0x80 &&

@@ -473,18 +473,19 @@ void PauseMenu_ItemMenu_Update(void) {
         {
             /* X and Y put the item under the cursor on their soft slot (port_softslots.c) as A and B equip it
              * (Port_EquipButton: moved from the button it was on, never emptied by pressing it again); with L held,
-             * the four buttons put it on the L layer. */
+             * the four buttons put it on the L layer. ZL and ZR (soft slots 2 and 3) the same, L or not. */
             const u32 layer = (gInput.heldKeys & L_BUTTON) ? 4 : 0;
             /* The boots and the ocarina stay on L + R and L + SELECT: no button takes them. */
             const bool fixed = menuSlot < MENU_SLOT_COUNT &&
                                Port_SoftSlots_FixedSlotOf(gPauseMenu.items[menuSlot]) >= 0;
             extern bool Port_Config_SoftSlotPressed(int slot);
-            static bool sWasHeld[2] = { true, true };
-            for (int soft = 0; soft < 2; soft++) {
+            static bool sWasHeld[4] = { true, true, true, true };
+            for (int soft = 0; soft < Port_ItemButtonCount() - 6; soft++) {
                 const bool held = Port_Config_SoftSlotPressed(soft);
                 if (held && !sWasHeld[soft] && menuSlot != MENU_SLOT_SAVE_BUTTON &&
                     menuSlot != MENU_SLOT_SAVE_BUTTON_JP && gPauseMenu.items[menuSlot] != 0) {
-                    Port_EquipButton(layer + 2 + soft, gPauseMenu.items[menuSlot]);
+                    Port_EquipButton(soft < 2 ? layer + 2 + soft : PORT_ITEM_BUTTON_ZL + soft - 2,
+                                     gPauseMenu.items[menuSlot]);
                     SoundReq(fixed ? SFX_MENU_ERROR : SFX_TEXTBOX_SELECT);
                 }
                 sWasHeld[soft] = held;
@@ -709,13 +710,12 @@ void PauseMenu_ItemMenu_Draw(void) {
         DrawDirect(sub_080A5384_draw_constant0, 3);
     }
 #ifdef TMC_3DS
-    /* The items on X and Y and on the L layer (the soft slots) filled as A's and B's are; the lantern is kept unlit on
+    /* The items on X, Y, ZL and ZR and on the L layer (the soft slots) filled as A's and B's are; the lantern is kept unlit on
      * a slot and listed lit while it burns. */
     {
         extern unsigned char Port_SoftSlots_GetAssignment(int s);
         const int turboButton = Port_Config_GetTurboButton();
         for (int soft = 0; soft <= PORT_SOFTSLOT_L_SELECT; soft++) {
-            if (soft == 2 || soft == 3) continue; /* ZL and ZR: no way to assign them yet */
             /* No item marker on a button the turbo owns: it fires nothing. */
             if (Port_TurboButton_OwnsSoftSlot(turboButton, soft >= 6 ? soft - 6 : soft)) continue;
             const u32 item = Port_SoftSlots_GetAssignment(soft);

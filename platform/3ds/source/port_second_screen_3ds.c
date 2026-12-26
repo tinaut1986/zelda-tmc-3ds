@@ -175,6 +175,14 @@ void Port_SecondScreen_3DS_OnTap(int x, int y, int longPress) {
     RequestTouchRefresh();
 }
 
+/* ZL and ZR, when OPTIONS gives them to the tabs. */
+extern void Port_SecondScreen_TabStepAt(int step, int* x, int* y); /* bottom_compact_3ds.inc */
+void Port_SecondScreen_3DS_StepTab(int step) {
+    int x, y;
+    Port_SecondScreen_TabStepAt(step, &x, &y);
+    Port_SecondScreen_3DS_OnTap(x, y, 0);
+}
+
 extern void Port_SecondScreen_ServiceColourSave(void); /* port_second_screen.c */
 
 void Port_SecondScreen_3DS_ServicePendingTap(void) {
