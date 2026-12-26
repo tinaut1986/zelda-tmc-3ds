@@ -156,6 +156,7 @@ void ForceEquipItem(u32 item, /*EquipSlot*/ u32 slot);
 /* A, B, X, Y (0-3): put an item on a button, moving it from another (itemUtils.c). */
 void Port_EquipButton(u32 button, u32 itemId);
 void Port_TidyButtons(void);
+void Port_TidyButtonsPaused(void);
 #endif
 
 /**

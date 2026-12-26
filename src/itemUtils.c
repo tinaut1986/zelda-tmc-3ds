@@ -433,16 +433,12 @@ void Port_EquipButton(u32 button, u32 itemId) {
 /* The soft slots are kept once for every save file and A and B in each, so loading a save (or a save state) can bring
  * an item that is on a soft slot too: the slot hides it while in this save. The boots and the ocarina come off any button, as saves from
  * before L + R and L + SELECT have them there. Not during a macro: a Blade Brother equips the boots to show the dash. */
-void Port_TidyButtons(void) {
+static void TidyButtons(void) {
     const u32 buttons = (u32)Port_ItemButtonCount();
     u32 items[PORT_ITEM_BUTTONS];
     u32 i, j;
     u32 hidden = buttons == PORT_ITEM_BUTTONS ? 0 : 3u << 2; /* ZL and ZR, from a file of a New 3DS */
 
-    if (!Port_SoftSlots_LayerAllowed() || gPlayerState.controlMode != CONTROL_ENABLED ||
-        gPlayerState.playerInput.playerMacro != NULL) {
-        return;
-    }
     for (i = 0; i < buttons; i++) {
         items[i] = i < 2 ? gSave.stats.equipped[i] : Port_SoftSlots_GetStored(Port_SoftSlots_OfButton((int)i));
     }
@@ -465,6 +461,18 @@ void Port_TidyButtons(void) {
         }
     }
     Port_SoftSlots_SetHidden(hidden);
+}
+
+void Port_TidyButtons(void) {
+    if (Port_SoftSlots_LayerAllowed() && gPlayerState.controlMode == CONTROL_ENABLED &&
+        gPlayerState.playerInput.playerMacro == NULL) {
+        TidyButtons();
+    }
+}
+
+/* The pause menu's own: a save state made there comes back with whatever the buttons' file has. */
+void Port_TidyButtonsPaused(void) {
+    TidyButtons();
 }
 #endif
 
