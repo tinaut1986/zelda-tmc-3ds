@@ -20,7 +20,27 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#ifdef TMC_3DS
+/* After X, Y, ZL and ZR, the L layer: L held with A, B, X or Y. */
+#define PORT_SOFTSLOT_COUNT 8
+#define PORT_SOFTSLOT_L_A 4
+#define PORT_SOFTSLOT_L_B 5
+#define PORT_SOFTSLOT_L_X 6
+#define PORT_SOFTSLOT_L_Y 7
+
+/* L is held in play and at least one of its combinations has an item this save
+ * owns: the four buttons fire (and the HUD shows) the L layer's items, an empty
+ * one nothing. With no combination assigned L is only the game's L. */
+bool Port_SoftSlots_LayerActive(void);
+/* src/itemUtils.c: the player is in play (no menu, no message), so L is a layer. */
+bool Port_SoftSlots_LayerAllowed(void);
+/* The soft slot of button 0-7: A and B (0, 1) have none (-1), X, Y, then L with A, B, X and Y. */
+static inline int Port_SoftSlots_OfButton(int button) {
+    return button < 2 ? -1 : button < 4 ? button - 2 : button;
+}
+#else
 #define PORT_SOFTSLOT_COUNT 4
+#endif
 
 void Port_SoftSlots_Init(void);
 

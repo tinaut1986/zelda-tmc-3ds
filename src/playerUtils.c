@@ -31,6 +31,9 @@
 #include "port_asset_loader.h"
 #include "port_gba_mem.h"
 #include "port_softslots.h"
+#ifdef TMC_3DS
+#include "port_fuse_label.h"
+#endif
 #include "port_roll_attack_macro.h"
 #include "port_widescreen.h"
 #include <string.h>
@@ -251,6 +254,15 @@ void UpdateActiveItems(PlayerEntity* this) {
                 if (softB)
                     bItem = softB;
             }
+        }
+#endif
+#ifdef TMC_3DS
+        /* L held as a layer: A and B are the layer's, which come as the soft
+         * slot over B; the save's own two wait until L is released. */
+        if (Port_SoftSlots_LayerActive()) {
+            aItem = 0;
+            if (!Port_SoftSlots_IsBHeld())
+                bItem = 0;
         }
 #endif
         CreateItemIfInputMatches(aItem, INPUT_USE_ITEM1, FALSE);
@@ -1326,6 +1338,16 @@ bool32 sub_080782C0(void) {
     }
     return TRUE;
 }
+
+#ifdef TMC_3DS
+/* The conditions sub_080782C0 has for L, and the thought bubble (cameraTarget.c) for being there. */
+bool Port_FuseAvailable(void) {
+    return Port_SoftSlots_LayerAllowed() && gPossibleInteraction.currentObject != NULL &&
+           gPossibleInteraction.currentObject->entity != NULL &&
+           (u8)(gPossibleInteraction.currentObject->kinstoneId - 1) < 100 && gPlayerState.heldObject == 0 &&
+           (gPlayerState.field_0x27[0] | gPlayerState.swim_state) == 0 && (gPlayerState.flags & PL_DRUGGED) == 0;
+}
+#endif
 
 void ResetPossibleInteraction(void) {
     MemClear(&gPossibleInteraction, sizeof(gPossibleInteraction));

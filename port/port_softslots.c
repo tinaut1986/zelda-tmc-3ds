@@ -63,6 +63,10 @@ const char* Port_SoftSlots_SlotName(int slot) {
         case 1: return "Y";
         case 2: return "L2";
         case 3: return "R2";
+        case 4: return "L+A";
+        case 5: return "L+B";
+        case 6: return "L+X";
+        case 7: return "L+Y";
         default: return "?";
     }
 }
@@ -73,6 +77,39 @@ void Port_SoftSlots_Init(void) {
     sLoaded = true;
 }
 
+#ifdef TMC_3DS
+/* A, B, X and Y each belong to the layer L was choosing when they were pressed,
+ * until they are released: an item in use (a bow being drawn, the boots) goes on
+ * when L is pressed or released meanwhile. */
+static bool sLayerActive;
+static bool sFaceHeld[4], sFaceInLayer[4]; /* A, B, X, Y */
+
+static void UpdateLayer(void) {
+    sLayerActive = false;
+    if (Port_Config_SoftLayerHeld() && Port_SoftSlots_LayerAllowed()) {
+        for (int i = PORT_SOFTSLOT_L_A; i <= PORT_SOFTSLOT_L_Y; i++)
+            if (sAssignments[i] != 0 && GetInventoryValue(sAssignments[i]) != 0) sLayerActive = true;
+    }
+    for (int b = 0; b < 4; b++) {
+        const bool held = Port_Config_SoftSlotPressed(PORT_SOFTSLOT_L_A + b);
+        if (held && !sFaceHeld[b]) sFaceInLayer[b] = sLayerActive;
+        if (!held) sFaceInLayer[b] = false;
+        sFaceHeld[b] = held;
+    }
+}
+
+bool Port_SoftSlots_LayerActive(void) {
+    return sLayerActive;
+}
+
+static bool SlotPressed(int slot) {
+    if (slot >= PORT_SOFTSLOT_L_A) return sFaceInLayer[slot - PORT_SOFTSLOT_L_A];
+    return Port_Config_SoftSlotPressed(slot) && !(slot < 2 && sFaceInLayer[slot + 2]);
+}
+#else
+#define SlotPressed Port_Config_SoftSlotPressed
+#endif
+
 void Port_SoftSlots_Update(void) {
     Port_SoftSlots_Init();
 
@@ -80,10 +117,13 @@ void Port_SoftSlots_Update(void) {
     bool nowHeld[PORT_SOFTSLOT_COUNT];
     int newlyPressed = -1;
 
+#ifdef TMC_3DS
+    UpdateLayer();
+#endif
     for (int i = 0; i < PORT_SOFTSLOT_COUNT; i++) {
         /* Assignments are kept for every save file: a slot whose item this
          * save does not own stays silent rather than creating the item. */
-        nowHeld[i] = Port_Config_SoftSlotPressed(i) && sAssignments[i] != 0 &&
+        nowHeld[i] = SlotPressed(i) && sAssignments[i] != 0 &&
                      GetInventoryValue(sAssignments[i]) != 0;
         if (nowHeld[i] && !sPrevHeld[i]) {
             /* Later iterations overwrite, giving last-iterated == highest-
@@ -146,7 +186,9 @@ void Port_SoftSlots_Load(void) {
     char magic[sizeof(SOFTSLOT_MAGIC)];
     if (fread(magic, 1, sizeof(magic), f) == sizeof(magic) &&
         memcmp(magic, SOFTSLOT_MAGIC, sizeof(magic)) == 0) {
-        if (fread(sAssignments, 1, sizeof(sAssignments), f) != sizeof(sAssignments)) {
+        /* The first four slots are the file's original size; the L layer's
+         * follow them, absent from files written before it existed. */
+        if (fread(sAssignments, 1, sizeof(sAssignments), f) < 4) {
             memset(sAssignments, 0, sizeof(sAssignments));
         }
     }

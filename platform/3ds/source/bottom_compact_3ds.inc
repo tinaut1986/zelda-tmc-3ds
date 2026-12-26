@@ -30,29 +30,76 @@ typedef struct CcTheme {
      * theme: they have their own colours. */
     uint32_t barText, barDim, barFaint, barGood, barWarn, barBad;
     uint8_t backdrop; /* SS_BACKDROP_* the map/items/quest panels sit on */
+    uint8_t skin;      /* CC_SKIN_*: how the boxes, panels and backdrop are drawn */
+    /* The skin's art: the dark and light ends it is recoloured to (artHi 0: the game's own colours), and the
+     * frame round the map. */
+    uint32_t backLo, backHi, artLo, artHi, frame, frameHi, frameOut;
+    uint32_t page; /* the wood skin's board behind the pages of text */
 } CcTheme;
+
+enum { CC_SKIN_FLAT = 0, CC_SKIN_STONE, CC_SKIN_WINDOW, CC_SKIN_WOOD };
 
 static const CcTheme kCcThemes[] = {
     { "SLATE", RGB(16, 20, 26), RGB(10, 13, 18), RGB(32, 40, 52), RGB(60, 74, 92), RGB(40, 112, 68),
       RGB(110, 200, 130), RGB(232, 236, 240), RGB(26, 32, 42), RGB(64, 80, 100), RGB(22, 56, 42),
       RGB(70, 150, 100), RGB(232, 236, 240), RGB(140, 150, 166), RGB(104, 114, 130), RGB(120, 220, 130),
       RGB(240, 200, 80), RGB(240, 110, 100), RGB(110, 200, 240), RGB(232, 236, 240), RGB(140, 150, 166),
-      RGB(104, 114, 130), RGB(120, 220, 130), RGB(240, 200, 80), RGB(240, 110, 100), SS_BACKDROP_SLATE },
+      RGB(104, 114, 130), RGB(120, 220, 130), RGB(240, 200, 80), RGB(240, 110, 100), SS_BACKDROP_SLATE, CC_SKIN_FLAT },
     { "PARCHMENT", RGB(226, 212, 172), RGB(88, 60, 36), RGB(196, 176, 128), RGB(120, 92, 60), RGB(54, 112, 56),
       RGB(24, 64, 28), RGB(244, 240, 220), RGB(242, 232, 200), RGB(150, 118, 76), RGB(214, 224, 176),
       RGB(36, 78, 38), RGB(50, 38, 28), RGB(100, 76, 52), RGB(140, 116, 84), RGB(30, 120, 44),
       RGB(160, 100, 14), RGB(176, 46, 36), RGB(36, 86, 156), RGB(244, 236, 214), RGB(210, 190, 150),
-      RGB(150, 118, 82), RGB(120, 210, 110), RGB(240, 190, 70), RGB(240, 110, 90), SS_BACKDROP_PARCHMENT },
+      RGB(150, 118, 82), RGB(120, 210, 110), RGB(240, 190, 70), RGB(240, 110, 90), SS_BACKDROP_PARCHMENT, CC_SKIN_FLAT },
     { "NIGHT GOLD", RGB(12, 16, 34), RGB(6, 8, 20), RGB(26, 34, 70), RGB(52, 66, 120), RGB(142, 104, 26),
       RGB(240, 200, 90), RGB(255, 246, 220), RGB(20, 26, 54), RGB(56, 70, 124), RGB(40, 50, 100),
       RGB(110, 130, 210), RGB(236, 236, 246), RGB(140, 148, 180), RGB(106, 114, 156), RGB(120, 220, 150),
       RGB(250, 210, 90), RGB(240, 110, 100), RGB(110, 190, 255), RGB(236, 236, 246), RGB(140, 148, 180),
-      RGB(106, 114, 156), RGB(120, 220, 150), RGB(250, 210, 90), RGB(240, 110, 100), SS_BACKDROP_NAVY },
+      RGB(106, 114, 156), RGB(120, 220, 150), RGB(250, 210, 90), RGB(240, 110, 100), SS_BACKDROP_NAVY, CC_SKIN_FLAT },
     { "FOREST", RGB(14, 26, 18), RGB(8, 16, 10), RGB(28, 48, 32), RGB(56, 90, 60), RGB(60, 140, 70),
       RGB(150, 220, 140), RGB(240, 246, 230), RGB(22, 38, 26), RGB(60, 100, 66), RGB(40, 90, 50),
       RGB(110, 180, 110), RGB(236, 240, 224), RGB(150, 170, 140), RGB(116, 140, 116), RGB(150, 230, 120),
       RGB(240, 200, 80), RGB(240, 110, 100), RGB(120, 210, 230), RGB(236, 240, 224), RGB(150, 170, 140),
-      RGB(116, 140, 116), RGB(150, 230, 120), RGB(240, 200, 80), RGB(240, 110, 100), SS_BACKDROP_DARK },
+      RGB(116, 140, 116), RGB(150, 230, 120), RGB(240, 200, 80), RGB(240, 110, 100), SS_BACKDROP_DARK, CC_SKIN_FLAT },
+    { .name = "PAUSE", .bg = RGB(248, 240, 160), .bar = RGB(224, 216, 216), .tab = RGB(208, 200, 202),
+      .tabEdge = RGB(84, 84, 98), .tabOn = RGB(56, 160, 232), .tabOnEdge = RGB(24, 72, 136),
+      .tabOnText = RGB(255, 255, 255), .cell = RGB(228, 220, 220), .cellEdge = RGB(76, 76, 90),
+      .btn = RGB(188, 212, 232), .btnEdge = RGB(40, 84, 132), .text = RGB(32, 40, 56), .dim = RGB(80, 84, 104),
+      .faint = RGB(120, 116, 104), .good = RGB(0, 104, 32), .warn = RGB(168, 64, 0), .bad = RGB(176, 24, 24),
+      .accent = RGB(200, 48, 8), .barText = RGB(40, 48, 64), .barDim = RGB(72, 80, 96), .barFaint = RGB(168, 164, 168),
+      .barGood = RGB(24, 160, 48), .barWarn = RGB(224, 136, 0), .barBad = RGB(208, 32, 32),
+      .backdrop = SS_BACKDROP_PARCHMENT, .skin = CC_SKIN_STONE, .frame = RGB(200, 196, 200),
+      .frameHi = RGB(248, 244, 244), .frameOut = RGB(80, 84, 96) },
+    { .name = "PAUSE NIGHT", .bg = RGB(20, 26, 52), .bar = RGB(40, 50, 84), .tab = RGB(58, 70, 120),
+      .tabEdge = RGB(8, 10, 24), .tabOn = RGB(56, 112, 200), .tabOnEdge = RGB(168, 208, 255),
+      .tabOnText = RGB(255, 255, 255), .cell = RGB(58, 70, 120), .cellEdge = RGB(8, 10, 24),
+      .btn = RGB(44, 92, 160), .btnEdge = RGB(8, 14, 40), .text = RGB(240, 242, 250), .dim = RGB(188, 200, 232),
+      .faint = RGB(120, 132, 172), .good = RGB(128, 232, 136), .warn = RGB(255, 208, 80), .bad = RGB(255, 120, 104),
+      .accent = RGB(255, 184, 40), .barText = RGB(240, 242, 250), .barDim = RGB(176, 188, 220),
+      .barFaint = RGB(88, 100, 144), .barGood = RGB(120, 220, 130), .barWarn = RGB(250, 210, 90),
+      .barBad = RGB(240, 110, 100), .backdrop = SS_BACKDROP_NAVY, .skin = CC_SKIN_STONE,
+      .backLo = RGB(44, 56, 104), .backHi = RGB(16, 22, 48), .artLo = RGB(6, 10, 28), .artHi = RGB(86, 102, 156), .frame = RGB(74, 88, 136),
+      .frameHi = RGB(132, 148, 200), .frameOut = RGB(8, 10, 24) },
+    { .name = "DIALOGUE", .bg = RGB(28, 52, 112), .bar = RGB(0, 0, 0), .tab = RGB(26, 26, 32),
+      .tabEdge = RGB(168, 160, 160), .tabOn = RGB(128, 40, 28), .tabOnEdge = RGB(255, 255, 255),
+      .tabOnText = RGB(255, 255, 255), .cell = RGB(0, 0, 0), .cellEdge = RGB(240, 240, 240), .btn = RGB(0, 0, 0),
+      .btnEdge = RGB(240, 240, 240), .text = RGB(255, 255, 255), .dim = RGB(168, 176, 192), .faint = RGB(176, 188, 216),
+      .good = RGB(96, 240, 96), .warn = RGB(255, 216, 56), .bad = RGB(255, 104, 80), .accent = RGB(255, 216, 56),
+      .barText = RGB(255, 255, 255), .barDim = RGB(200, 200, 208), .barFaint = RGB(88, 88, 96),
+      .barGood = RGB(96, 240, 96), .barWarn = RGB(255, 216, 56), .barBad = RGB(255, 80, 48),
+      .backdrop = SS_BACKDROP_NAVY, .skin = CC_SKIN_WINDOW,
+      .backLo = RGB(52, 88, 172), .backHi = RGB(24, 46, 104), .artLo = RGB(0, 0, 0),
+      .artHi = RGB(255, 255, 255), .frame = RGB(248, 248, 248), .frameHi = RGB(248, 248, 248),
+      .frameOut = RGB(112, 96, 96) },
+    { .name = "MINISH", .bg = RGB(40, 104, 48), .bar = RGB(120, 74, 38), .tab = RGB(196, 144, 82),
+      .tabEdge = RGB(70, 40, 18), .tabOn = RGB(96, 176, 56), .tabOnEdge = RGB(28, 76, 24),
+      .tabOnText = RGB(255, 255, 240), .cell = RGB(238, 206, 146), .cellEdge = RGB(84, 48, 22),
+      .btn = RGB(176, 216, 104), .btnEdge = RGB(36, 88, 28), .text = RGB(56, 30, 12), .dim = RGB(92, 54, 24),
+      .faint = RGB(112, 70, 34), .good = RGB(8, 84, 16), .warn = RGB(144, 48, 0), .bad = RGB(152, 16, 12),
+      .accent = RGB(168, 60, 0), .barText = RGB(255, 244, 212), .barDim = RGB(240, 212, 160),
+      .barFaint = RGB(84, 48, 22), .barGood = RGB(136, 232, 80), .barWarn = RGB(255, 208, 64),
+      .barBad = RGB(255, 112, 80), .backdrop = SS_BACKDROP_DARK, .skin = CC_SKIN_WOOD,
+      .backLo = RGB(46, 116, 52), .backHi = RGB(58, 134, 60), .artLo = RGB(70, 40, 18), .artHi = RGB(168, 112, 60),
+      .page = RGB(180, 128, 74), .frame = RGB(168, 112, 60), .frameHi = RGB(212, 160, 96), .frameOut = RGB(70, 40, 18) },
 };
 enum { CC_THEME_COUNT = (int)(sizeof(kCcThemes) / sizeof(kCcThemes[0])) };
 static const CcTheme* sCc = &kCcThemes[0];
@@ -93,6 +140,7 @@ int Port_SecondScreen_3DS_UiTabCenterY(int height);
 #define CC_BAR_TEXT    (sCc->barText)
 #define CC_BAR_DIM     (sCc->barDim)
 #define CC_BAR_FAINT   (sCc->barFaint)
+#define CC_BRACKET_RIM RGB(255, 255, 255)
 
 enum {
     CC_TAB_H = 24,     /* tab bar height; the content starts 2 px away from it */
@@ -164,9 +212,12 @@ static void CTextCentered(const SSurf* s, int32_t cx, int32_t y, uint32_t color,
 
 /* ---- boxes ---- */
 
+/* Chrome painted now and then: small code, not inlined (3dsx.ld pins how far the read-only data can grow). */
+#define CC_COLD __attribute__((noinline, cold))
+
 /* One pixel of a box corner, (cx, cy) counted inward from the corner the
  * flips name: the four corners are one drawing mirrored. */
-static void CCornerPixel(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, int right, int bottom,
+CC_COLD static void CCornerPixel(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, int right, int bottom,
                          int32_t cx, int32_t cy, uint32_t color) {
     const int32_t px = right ? x + w - 1 - cx : x + cx;
     const int32_t py = bottom ? y + h - 1 - cy : y + cy;
@@ -175,7 +226,7 @@ static void CCornerPixel(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_
 
 /* A filled rectangle whose corners follow `inset`: row i from the top and
  * the bottom starts inset[i] pixels in (n rows); the rows between are full. */
-static void CRoundFill(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* inset, int n,
+CC_COLD static void CRoundFill(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* inset, int n,
                        uint32_t color) {
     if (w <= 0 || h <= 0) return;
     if (2 * n > h) n = h / 2;
@@ -192,13 +243,119 @@ static const uint8_t kCcRound[3] = { 3, 1, 1 };
 static const uint8_t kCcRoundInner[2] = { 2, 1 };
 static const uint8_t kCcRoundCore[1] = { 1 };
 
+/* ---- the boxes of the skins ----
+ * Worn stone, a plank or a small message window. What is irregular in them (chips, pits, grain) comes from
+ * sCcSeed, which a cell takes from its label: neighbours differ and a cell keeps its marks while it scrolls. */
+static uint32_t sCcSeed;
+
+CC_COLD static void CSeedFrom(const char* label) {
+    uint32_t h = 2166136261u;
+    while (label && *label) h = (h ^ (uint8_t)*label++) * 16777619u;
+    sCcSeed = h | 1u;
+}
+
+static uint32_t CRand(uint32_t* r) {
+    *r = *r * 1664525u + 1013904223u;
+    return *r >> 16;
+}
+
+/* One side of a worn slab, `len` pixels of it: the dark outline, bitten one pixel in here and there (what is behind
+ * shows), and inside it a broken line of light (top, left) or shade. */
+CC_COLD static void CStoneSide(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, int side, uint32_t edge,
+                               uint32_t inner, uint32_t* rnd) {
+    const int vertical = side >> 1, far = side & 1;
+    const int32_t len = vertical ? h : w;
+    int32_t left = 6 + (int32_t)(CRand(rnd) % 14u);
+    int bite = 0;
+    for (int32_t i = 2; i < len - 2; i++) {
+        if (--left <= 0) {
+            bite = !bite && i < len - 9;
+            left = bite ? 2 + (int32_t)(CRand(rnd) % 4u) : 9 + (int32_t)(CRand(rnd) % 22u);
+        }
+        for (int d = bite; d < bite + 2; d++) {
+            if (d > bite && CRand(rnd) % 9u == 0) continue;
+            const int32_t px = vertical ? (far ? x + w - 1 - d : x + d) : x + i;
+            const int32_t py = vertical ? y + i : (far ? y + h - 1 - d : y + d);
+            FillRect(s, px, py, px + 1, py + 1, d == bite ? edge : inner);
+        }
+    }
+}
+
+CC_COLD static void CStoneBox(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body,
+                              uint32_t edge) {
+    uint32_t rnd = sCcSeed ^ (uint32_t)(w * 131 + h);
+    const uint32_t light = MixColor(body, RGB(255, 255, 255), 120), shade = MixColor(body, edge, 88);
+    const uint32_t pit = MixColor(body, edge, 44);
+    FillRect(s, x + 1, y + 2, x + w - 1, y + h - 2, body);
+    FillRect(s, x + 2, y + 1, x + w - 2, y + h - 1, body);
+    for (int32_t n = w * h / 90; n > 0; n--) { /* pits, one or two pixels */
+        const int32_t px = x + 3 + (int32_t)(CRand(&rnd) % (uint32_t)(w - 7));
+        const int32_t py = y + 3 + (int32_t)(CRand(&rnd) % (uint32_t)(h - 6));
+        FillRect(s, px, py, px + 1 + (int32_t)(CRand(&rnd) & 1u), py + 1, pit);
+    }
+    for (int side = 0; side < 4; side++) CStoneSide(s, x, y, w, h, side, edge, side & 1 ? shade : light, &rnd);
+    for (int c = 0; c < 4; c++) CCornerPixel(s, x, y, w, h, c & 1, c >> 1, 1, 1, edge);
+    /* A crack running in from the top or the bottom, and a corner broken off. */
+    const int bottom = (int)(CRand(&rnd) & 1u), right = (int)(CRand(&rnd) & 1u);
+    int32_t cx = w / 3 + (int32_t)(CRand(&rnd) % (uint32_t)(w / 2));
+    for (int32_t i = 1; i < 5 + (int32_t)(CRand(&rnd) % 3u) && i < h / 2; i++) {
+        CCornerPixel(s, x, y, w, h, 0, bottom, cx, i, i < 4 ? shade : pit);
+        if (CRand(&rnd) & 1u) cx -= 1;
+    }
+    for (int i = 0; i < 3; i++) CCornerPixel(s, x, y, w, h, right, !bottom, 1 + i, 3 - i, edge);
+    CCornerPixel(s, x, y, w, h, right, !bottom, 2, 3, shade);
+    CCornerPixel(s, x, y, w, h, right, !bottom, 3, 2, shade);
+}
+
+CC_COLD static void CPlankBox(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body,
+                              uint32_t edge) {
+    uint32_t rnd = sCcSeed ^ (uint32_t)(w * 131 + h);
+    const uint32_t light = MixColor(body, RGB(255, 246, 214), 130), shade = MixColor(body, edge, 96);
+    const uint32_t grain = MixColor(body, edge, 40);
+    CRoundFill(s, x, y, w, h, kCcRoundInner, 2, edge);
+    CRoundFill(s, x + 1, y + 1, w - 2, h - 2, kCcRoundCore, 1, body);
+    for (int32_t r = 4; r < h - 3; r += 3 + (int32_t)(CRand(&rnd) & 1u)) { /* broken lines of grain */
+        for (int32_t c = 2 + (int32_t)(CRand(&rnd) % 12u); c < w - 4;) {
+            const int32_t to = c + 9 + (int32_t)(CRand(&rnd) % 30u);
+            FillRect(s, x + c, y + r, x + (to < w - 2 ? to : w - 2), y + r + 1, grain);
+            c = to + 4 + (int32_t)(CRand(&rnd) % 12u);
+        }
+    }
+    FillRect(s, x + 2, y + 1, x + w - 2, y + 2, light);
+    FillRect(s, x + 2, y + h - 2, x + w - 2, y + h - 1, shade); /* the plank's thickness */
+    for (int right = 0; right < 2; right++) { /* the ends, split along the grain */
+        for (int n = 0; n < (h > 18 ? 2 : 1); n++) {
+            const int32_t at = 4 + (int32_t)(CRand(&rnd) % (uint32_t)(h - 8)), len = 2; /* short of the text */
+            const int32_t x0 = right ? x + w - 1 - len : x + 1;
+            FillRect(s, x0, y + at, x0 + len, y + at + 1, shade);
+            const int32_t nx = right ? x + w - 2 : x + 1;
+            FillRect(s, nx, y + at, nx + 1, y + at + 1, edge);
+        }
+    }
+}
+
+/* The message window at a cell's size: its white band two pixels wide, the grey rim and the brown line inside. */
+CC_COLD static void CMessageBox(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body,
+                                uint32_t edge) {
+    CRoundFill(s, x, y, w, h, kCcRound, 3, MixColor(edge, sCc->frameOut, 72));
+    CRoundFill(s, x + 1, y + 1, w - 2, h - 2, kCcRoundInner, 2, edge);
+    CRoundFill(s, x + 2, y + 2, w - 4, h - 4, kCcRoundCore, 1, MixColor(body, sCc->frameOut, 200));
+    CRoundFill(s, x + 3, y + 3, w - 5, h - 5, kCcRoundCore, 1, body);
+}
+
 /* Cells, buttons and tabs: the window's rounded corners at 1x in the theme's
  * colours, a one-pixel edge following the curve and a softer line inside it
  * (the pause menu chips' keyline and shade). Geometry only, no game pixels. */
-static void CBox(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body, uint32_t edge) {
+CC_COLD static void CBox(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body, uint32_t edge) {
     if (w < 8 || h < 8) {
         FillRect(s, x, y, x + w, y + h, edge);
         FillRect(s, x + 1, y + 1, x + w - 1, y + h - 1, body);
+        return;
+    }
+    if (w >= 16 && h >= 14 && sCc->skin != CC_SKIN_FLAT) {
+        if (sCc->skin == CC_SKIN_STONE) CStoneBox(s, x, y, w, h, body, edge);
+        else if (sCc->skin == CC_SKIN_WOOD) CPlankBox(s, x, y, w, h, body, edge);
+        else CMessageBox(s, x, y, w, h, body, edge);
         return;
     }
     CRoundFill(s, x, y, w, h, kCcRound, 3, edge);
@@ -210,8 +367,8 @@ static void CBox(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uin
  * theme's colours: a five-pixel band rounded at the outer corners, a thin
  * rim outside it and a dark line inside. For the windows that open over a
  * panel (toast, busy, modal). */
-static void CWindow(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body, uint32_t band) {
-    if (w < 12 || h < 12) {
+CC_COLD static void CWindow(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body, uint32_t band) {
+    if (w < 12 || h < 12 || sCc->skin == CC_SKIN_STONE || sCc->skin == CC_SKIN_WOOD) {
         CBox(s, x, y, w, h, body, band);
         return;
     }
@@ -240,10 +397,340 @@ static void CWindow(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, 
     FillRect(s, x + 5, y + 5, x + w - 5, y + h - 5, body);
 }
 
+/* ---- skins ----
+ * A theme is a palette plus a skin: the shape of its boxes, panels and backdrop. The flat skin is the plain
+ * rounded box; the others take the game's own dressing, decoded from the ROM by port_second_screen_theme.c (the
+ * pause menu's Ezlo pattern and stone slab, the message window's frame), or draw it here (wood). */
+
+static void Compact_BoxPainter(uint32_t* pixels, int32_t bufW, int32_t bufH, int32_t stride, int32_t x, int32_t y,
+                               int32_t w, int32_t h, int kind);
+
+/* A piece of ROM art recoloured by brightness, black to `lo` and white to `hi`. Drawn in a scratch picture first:
+ * the art's transparent pixels keep what is under them. */
+static uint32_t sCcScratch[320 * 240];
+
+static uint32_t CRamp(uint32_t c, uint32_t lo, uint32_t hi, int32_t from, int32_t to) {
+    const int32_t l = (int32_t)(((c & 0xFF) * 77 + ((c >> 8) & 0xFF) * 150 + ((c >> 16) & 0xFF) * 29) >> 8);
+    const int32_t v = (l - from) * 256 / (to - from);
+    return MixColor(lo, hi, (uint32_t)(v < 0 ? 0 : v > 256 ? 256 : v));
+}
+
+enum { CC_ART_BACKDROP, CC_ART_PLATE, CC_ART_WELL };
+
+CC_COLD static void CArt(const SSurf* s, int art, int32_t x, int32_t y, int32_t w, int32_t h) {
+    const int recolour = sCc->artHi != 0;
+    if (w <= 0 || h <= 0) return;
+    if (recolour && s->w <= 320 && s->h <= 240) {
+        for (int32_t r = 0; r < s->h; r++) memset(sCcScratch + r * 320, 0, (size_t)s->w * 4u);
+    }
+    const bool scratch = recolour && s->w <= 320 && s->h <= 240;
+    uint32_t* px = scratch ? sCcScratch : s->px;
+    const int32_t stride = scratch ? 320 : s->stride;
+    Port_SecondScreenTheme_SetBoxPainter(NULL);
+    if (art == CC_ART_BACKDROP) {
+        Port_SecondScreenTheme_SetBackdropStyle(SS_BACKDROP_PARCHMENT);
+        Port_SecondScreenTheme_DrawBackdrop(px, s->w, s->h, stride, x, y, x + w, y + h, 1);
+        Port_SecondScreenTheme_SetBackdropStyle(sCc->backdrop);
+    } else if (art == CC_ART_PLATE) {
+        Port_SecondScreenTheme_DrawPlate(px, s->w, s->h, stride, x, y, w, h, 1);
+    } else {
+        Port_SecondScreenTheme_DrawWell(px, s->w, s->h, stride, x, y, w, h, 1);
+    }
+    Port_SecondScreenTheme_SetBoxPainter(Compact_BoxPainter);
+    if (!scratch) return;
+    const uint32_t lo = art == CC_ART_BACKDROP ? sCc->backLo : sCc->artLo;
+    const uint32_t hi = art == CC_ART_BACKDROP ? sCc->backHi : sCc->artHi;
+    for (int32_t r = 0; r < s->h; r++) {
+        for (int32_t c = 0; c < s->w; c++) {
+            const uint32_t v = sCcScratch[r * 320 + c];
+            if (v) s->px[(size_t)r * (size_t)s->stride + c] = CRamp(v, lo, hi, art == CC_ART_BACKDROP ? 190 : 110, 232);
+        }
+    }
+}
+
+/* The wood skin's backdrop, a 32x32 tile of two leaves lying opposite ways, built once: 0 ground, 1 leaf, 2 its
+ * lit half, 3 vein and shadow. A leaf is where two discs overlap. */
+static uint8_t sCcLeaves[32][32];
+
+CC_COLD static void CLeafTile(void) {
+    static uint8_t built;
+    if (built) return;
+    built = 1;
+    for (int n = 0; n < 2; n++) {
+        const float ox = n ? 23.0f : 7.5f, oy = n ? 24.0f : 8.5f, c = 0.7071f, sn = n ? -0.7071f : 0.7071f;
+        for (int pass = 0; pass < 2; pass++) { /* the shadow, then the leaf */
+            for (int y = -14; y <= 14; y++) {
+                for (int x = -14; x <= 14; x++) {
+                    const float a = (float)x * c + (float)y * sn, b = -(float)x * sn + (float)y * c;
+                    const float d0 = a * a + (b - 5.0f) * (b - 5.0f), d1 = a * a + (b + 5.0f) * (b + 5.0f);
+                    const int leaf = d0 < 104.0f && d1 < 104.0f, stem = b > -0.7f && b < 0.7f && a > 0.0f && a < 12.0f;
+                    if (!leaf && !stem) continue;
+                    const int px = ((int)ox + x + (pass ? 0 : 1)) & 31, py = ((int)oy + y + (pass ? 0 : 1)) & 31;
+                    sCcLeaves[py][px] = !pass || stem || (b > -0.7f && b < 0.7f) ? 3 : b < 0.0f ? 2 : 1;
+                }
+            }
+        }
+    }
+}
+
+CC_COLD static void CWoodGrain(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t body, uint32_t dark,
+                       int32_t plank) {
+    FillRect(s, x, y, x + w, y + h, body);
+    const uint32_t grain = MixColor(body, dark, 56), light = MixColor(body, RGB(255, 226, 160), 56);
+    for (int32_t r = 0; r < h; r++) {
+        const int32_t in = r % plank;
+        if (in == plank - 1) FillRect(s, x, y + r, x + w, y + r + 1, MixColor(body, dark, 150));
+        else if (in == 0) FillRect(s, x, y + r, x + w, y + r + 1, light);
+        else if (in % 4 == 2) {
+            /* Broken grain lines, different in every plank. */
+            const int32_t seed = (r * 37 + r / plank * 53) % 41;
+            for (int32_t c = seed - 40; c < w; c += 41) {
+                const int32_t x0 = c < 0 ? 0 : c, x1 = c + 27 > w ? w : c + 27;
+                if (x1 > x0) FillRect(s, x + x0, y + r, x + x1, y + r + 1, grain);
+            }
+        }
+    }
+}
+
+/* What is behind everything: the whole screen, or the part a panel clears before it draws. */
+CC_COLD static void CBackdrop(const SSurf* s, int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > s->w) x1 = s->w;
+    if (y1 > s->h) y1 = s->h;
+    switch (sCc->skin) {
+        case CC_SKIN_STONE:
+        case CC_SKIN_WINDOW:
+            FillRect(s, x0, y0, x1, y1, CC_BG);
+            if (Port_SecondScreenTheme_MenuReady()) CArt(s, CC_ART_BACKDROP, x0, y0, x1 - x0, y1 - y0);
+            break;
+        case CC_SKIN_WOOD:
+            if (x0 == 0 && x1 == s->w && y1 - y0 < s->h) { /* a page of text across the screen: a board, to read on */
+                CWoodGrain(s, x0, y0, x1 - x0, y1 - y0, sCc->page, sCc->artLo, 26);
+                break;
+            }
+            FillRect(s, x0, y0, x1, y1, CC_BG);
+            CLeafTile();
+            for (int32_t y = y0; y < y1; y++) {
+                for (int32_t x = x0; x < x1; x++) {
+                    const uint8_t k = sCcLeaves[y & 31][x & 31];
+                    if (k == 0) continue;
+                    s->px[(size_t)y * (size_t)s->stride + x] =
+                        k == 1 ? sCc->backLo : k == 2 ? sCc->backHi : MixColor(CC_BG, RGB(0, 0, 0), 48);
+                }
+            }
+            break;
+        default: FillRect(s, x0, y0, x1, y1, CC_BG); break;
+    }
+}
+
+/* The board a panel's cells sit on; returns how far in from its edge they go (0: this skin has none). */
+CC_COLD static int32_t CPanel(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h) {
+    switch (sCc->skin) {
+        case CC_SKIN_STONE:
+            if (!Port_SecondScreenTheme_MenuReady()) return 0;
+            CArt(s, CC_ART_PLATE, x, y, w, h);
+            return 8;
+        case CC_SKIN_WINDOW:
+            if (Port_SecondScreenTheme_Ready()) Port_SecondScreenTheme_DrawWindow(s->px, s->w, s->h, s->stride, x, y, w, h, 1);
+            else CWindow(s, x, y, w, h, CC_CELL, CC_CELL_EDGE);
+            return 7;
+        case CC_SKIN_WOOD:
+            CRoundFill(s, x, y, w, h, kCcRound, 3, sCc->artLo);
+            CWoodGrain(s, x + 2, y + 2, w - 4, h - 4, sCc->artHi, sCc->artLo, 26);
+            for (int c = 0; c < 4; c++) { /* a nail in each corner */
+                const int32_t nx = (c & 1) ? x + w - 7 : x + 4, ny = (c >> 1) ? y + h - 7 : y + 4;
+                FillRect(s, nx, ny, nx + 3, ny + 3, sCc->artLo);
+                FillRect(s, nx, ny, nx + 2, ny + 2, RGB(214, 206, 180));
+            }
+            return 8;
+        default: return 0;
+    }
+}
+
+/* The frame over a picture that fills its panel (the map up close). */
+CC_COLD static void CPictureFrame(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h) {
+    if (sCc->skin == CC_SKIN_FLAT) return;
+    const uint32_t ring[4] = { sCc->frameOut, sCc->frameHi, sCc->frame, sCc->frameOut };
+    for (int i = 0; i < 4; i++) OutlineRect(s, x + i, y + i, x + w - i, y + h - i, 1, ring[i]);
+    for (int c = 0; c < 4; c++) { /* rounded, inside and out */
+        for (int i = 0; i < 3; i++) {
+            const int right = c & 1, bottom = c >> 1;
+            CCornerPixel(s, x, y, w, h, right, bottom, i == 2 ? 0 : i, i == 2 ? 1 : 0, CC_BG);
+        }
+        CCornerPixel(s, x, y, w, h, c & 1, c >> 1, 1, 1, sCc->frameOut);
+        CCornerPixel(s, x, y, w, h, c & 1, c >> 1, 4, 4, sCc->frameOut);
+    }
+}
+
+/* The pause menu's equip cursor: four corner brackets, white outside. */
+CC_COLD static void CBrackets(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color) {
+    for (int c = 0; c < 4; c++) {
+        const int right = c & 1, bottom = c >> 1;
+        for (int32_t i = 0; i < 9; i++) {
+            for (int32_t t = 0; t < 4; t++) {
+                const uint32_t v = t == 0 || t == 3 || i == 8 ? CC_BRACKET_RIM : color;
+                CCornerPixel(s, x, y, w, h, right, bottom, i, t, v);
+                CCornerPixel(s, x, y, w, h, right, bottom, t, i, i < 4 && t < 4 ? (i == 0 || t == 0 ? CC_BRACKET_RIM : color) : v);
+            }
+        }
+    }
+}
+
+/* An item slot: the game's recessed stone, a hollow in the board, or a plain cell. */
+CC_COLD static void CSlot(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t edge, int lit) {
+    switch (sCc->skin) {
+        case CC_SKIN_STONE:
+            if (!Port_SecondScreenTheme_MenuReady()) break;
+            CArt(s, CC_ART_WELL, x, y, w, h);
+            if (lit) CBrackets(s, x, y, w, h, CC_ACCENT);
+            return;
+        case CC_SKIN_WINDOW:
+            CRoundFill(s, x, y, w, h, kCcRound, 3, lit ? CC_TAB_ON : CC_TAB);
+            if (lit) {
+                CRoundFill(s, x + 1, y + 1, w - 2, h - 2, kCcRoundInner, 2, CC_TAB_ON_EDGE);
+                CRoundFill(s, x + 2, y + 2, w - 4, h - 4, kCcRoundCore, 1, CC_TAB_ON);
+            }
+            return;
+        case CC_SKIN_WOOD:
+            CRoundFill(s, x, y, w, h, kCcRound, 3, lit ? CC_ACCENT : sCc->artLo);
+            if (lit) CRoundFill(s, x + 2, y + 2, w - 4, h - 4, kCcRoundInner, 2, sCc->artLo);
+            CRoundFill(s, x + (lit ? 3 : 1), y + (lit ? 4 : 3), w - (lit ? 6 : 2), h - (lit ? 7 : 4), kCcRoundInner, 2,
+                       CC_CELL);
+            return;
+        default: break;
+    }
+    CBox(s, x, y, w, h, CC_CELL, edge);
+}
+
+/* ---- round buttons: A, B, X and Y as the console has them ---- */
+
+/* A filled circle of odd diameter 2r + 1 round (cx, cy). */
+CC_COLD static void CDisc(const SSurf* s, int32_t cx, int32_t cy, int32_t r, uint32_t color) {
+    const float rr = ((float)r + 0.4f) * ((float)r + 0.4f);
+    for (int32_t dy = -r; dy <= r; dy++) {
+        const int32_t hw = (int32_t)sqrtf(rr - (float)(dy * dy));
+        FillRect(s, cx - hw, cy + dy, cx + hw + 1, cy + dy + 1, color);
+    }
+}
+
+/* The buttons are the game's own, in every theme: the A, B and R of its HUD (sprite 505) have a flat blue-grey face,
+ * a white ring, an outline that darkens downwards and a shadow under it. These are their colours. */
+#define CC_GAME_OUT_TOP RGB(112, 136, 144)
+#define CC_GAME_OUT_MID RGB(80, 96, 104)
+#define CC_GAME_FACE RGB(160, 176, 192)
+#define CC_GAME_SOFT RGB(208, 216, 232)
+#define CC_GAME_RING RGB(248, 248, 248)
+
+/* A round one of radius `r` with room for an item; the selected one has a gold ring. */
+CC_COLD static void CRoundButton(const SSurf* s, int32_t cx, int32_t cy, int32_t r, int selected) {
+    CDisc(s, cx, cy + 2, r, CC_GAME_OUT_MID);
+    CDisc(s, cx, cy + 1, r, RGB(0, 0, 0));
+    /* The outline, its sides dark at the bottom, light at the top. */
+    const float rr = ((float)r + 0.4f) * ((float)r + 0.4f);
+    for (int32_t dy = -r; dy <= r; dy++) {
+        const int32_t hw = (int32_t)sqrtf(rr - (float)(dy * dy)), row = dy + r;
+        FillRect(s, cx - hw, cy + dy, cx + hw + 1, cy + dy + 1,
+                 row * 5 < 2 * r ? CC_GAME_OUT_TOP : row * 5 < 6 * r ? CC_GAME_OUT_MID : RGB(0, 0, 0));
+    }
+    CDisc(s, cx, cy, r - 1, selected ? RGB(248, 208, 56) : CC_GAME_RING);
+    if (selected) CDisc(s, cx, cy, r - 2, RGB(248, 168, 24));
+    CDisc(s, cx, cy, r - 3, CC_GAME_SOFT);
+    CDisc(s, cx, cy, r - 4, CC_GAME_FACE);
+}
+
+/* The letters of the game's bubbles, 4x5; X and Y one wider, as at 4 the X reads as an H. */
+CC_COLD static void CGameLetter(const SSurf* s, int32_t x, int32_t y, char letter, uint32_t color) {
+    static const struct {
+        char letter;
+        uint8_t rows[5];
+    } kLetters[] = {
+        { 'A', { 0x0C, 0x12, 0x12, 0x1E, 0x12 } }, { 'B', { 0x1C, 0x12, 0x1C, 0x12, 0x1C } },
+        { 'X', { 0x11, 0x0A, 0x04, 0x0A, 0x11 } }, { 'Y', { 0x11, 0x0A, 0x04, 0x04, 0x04 } },
+        { 'L', { 0x10, 0x10, 0x10, 0x10, 0x1E } },
+    };
+    for (size_t i = 0; i < sizeof(kLetters) / sizeof(kLetters[0]); i++) {
+        if (kLetters[i].letter != letter) continue;
+        for (int32_t gy = 0; gy < 5; gy++)
+            for (int32_t gx = 0; gx < 5; gx++)
+                if (kLetters[i].rows[gy] & (0x10u >> gx)) FillRect(s, x + gx, y + gy, x + gx + 1, y + gy + 1, color);
+    }
+}
+
+/* The game's small A bubble with its face in the button's colour (A red, B yellow, X blue, Y green, as on the consoles
+ * that colour them) and a white letter; `button` 4 is L, in the bubble's own grey. (cx, cy) is its centre. */
+CC_COLD static void CButtonBadge(const SSurf* s, int32_t cx, int32_t cy, int button) {
+    static const uint32_t kBadge[4] = { RGB(208, 40, 48), RGB(224, 152, 0), RGB(32, 96, 216), RGB(24, 144, 64) };
+    static const char kName[5] = { 'A', 'B', 'X', 'Y', 'L' };
+    const uint32_t color = button < 4 ? kBadge[button] : CC_GAME_FACE;
+    const SecondScreenThemeSprite* bubble = Port_SecondScreenTheme_Get(SST_BUTTON_A);
+    if (bubble && bubble->px && bubble->w == 16 && bubble->h == 16) {
+        const uint32_t face = bubble->px[5 * 16 + 7], soft = bubble->px[3 * 16 + 5];
+        for (int32_t y = 0; y < 16; y++)
+            for (int32_t x = 0; x < 16; x++) {
+                uint32_t c = bubble->px[y * 16 + x];
+                if (c == 0) continue;
+                /* The face, and the letter on it; the outline's corners use the face's colour too. */
+                const int32_t ex = 2 * x - 15, ey = 2 * y - 16;
+                if ((c == face && ex * ex + ey * ey <= 90) || (x >= 7 && x < 11 && y >= 6 && y < 11)) c = color;
+                else if (c == soft && button < 4) c = MixColor(CC_GAME_RING, color, 110);
+                FillRect(s, cx - 8 + x, cy - 8 + y, cx - 7 + x, cy - 7 + y, c);
+            }
+    } else { /* no ROM art */
+        CDisc(s, cx, cy, 6, RGB(16, 16, 24));
+        CDisc(s, cx, cy, 5, color);
+    }
+    CGameLetter(s, cx - 2, cy - 2, kName[button], button < 4 ? RGB(255, 255, 255) : CC_GAME_OUT_MID);
+}
+
+/* L: the game's R mirrored, with its own letter. Lit while its layer of items is on show, and down while L is held. */
+enum { CC_SHOULDER_W = 24, CC_SHOULDER_H = 16 };
+CC_COLD static void CShoulderL(const SSurf* s, int32_t x, int32_t y, int lit, int down) {
+    const SecondScreenThemeSprite* r = Port_SecondScreenTheme_Get(SST_BUTTON_R);
+    const uint32_t lamp = RGB(248, 192, 48);
+    if (down) y++;
+    if (r && r->px && r->w == CC_SHOULDER_W && r->h == CC_SHOULDER_H) {
+        const uint32_t face = r->px[6 * CC_SHOULDER_W + 8], soft = r->px[4 * CC_SHOULDER_W + 8];
+        for (int32_t py = 0; py < CC_SHOULDER_H; py++)
+            for (int32_t px = 0; px < CC_SHOULDER_W; px++) {
+                uint32_t c = r->px[py * CC_SHOULDER_W + px];
+                if (c == 0) continue;
+                if (px >= 16 && px < 20 && py >= 7 && py < 12) c = face; /* the R */
+                /* Only the face lights up, not the outline's corners in its colour: those touch no face. */
+                if (lit && c == face && px > 0 && px < CC_SHOULDER_W - 1) {
+                    const uint32_t a = r->px[py * CC_SHOULDER_W + px - 1], b = r->px[py * CC_SHOULDER_W + px + 1];
+                    if (a == face || b == face || (a == soft && b == soft) || (py >= 6 && px >= 16 && px < 21)) c = lamp;
+                }
+                const int32_t dx = x + CC_SHOULDER_W - 1 - px;
+                FillRect(s, dx, y + py, dx + 1, y + py + 1, c);
+            }
+    } else {
+        CBox(s, x, y, CC_SHOULDER_W, CC_SHOULDER_H, lit ? lamp : CC_GAME_FACE, CC_GAME_OUT_MID);
+    }
+    CGameLetter(s, x + 5, y + 6, 'L', CC_GAME_OUT_MID);
+}
+
+/* What L does with whom Link has in front, a kinstone fusion, lettered as the game's R labels: over the middle of the L at x
+ * or from its edge. Not at all if it would run into R's label, which starts at `end`. */
+CC_COLD static void CFuseLabel(const SSurf* s, int32_t x, int32_t end, int32_t y, int language) {
+    uint8_t px[PORT_FUSE_LABEL_W * PORT_FUSE_LABEL_H];
+    const int w = Port_FuseLabel_Build(language, px);
+    static const uint32_t kInk[6] = { RGB(80, 96, 104),   RGB(112, 136, 144), RGB(160, 176, 192),
+                                      RGB(208, 216, 232), RGB(248, 248, 248), RGB(0, 0, 0) };
+    if (w < CC_SHOULDER_W) x += (CC_SHOULDER_W - w) / 2;
+    if (x + w > end) return;
+    for (int py = 0; py < PORT_FUSE_LABEL_H; py++)
+        for (int i = 0; i < w; i++) {
+            const uint8_t c = px[py * PORT_FUSE_LABEL_W + i];
+            if (c != 0) FillRect(s, x + i, y + py, x + i + 1, y + py + 1, kInk[c - (PORT_FUSE_LABEL_SHADOW - 1)]);
+        }
+}
+
 /* A two-line cell: the name dimmed on top, the value under it in `valueColor`.
  * action 0 = information only (no tap target, darker edge). */
 static void CCell(const SSurf* s, TargetList* tl, int32_t x, int32_t y, int32_t w, int32_t h, const char* name,
                   const char* value, uint32_t valueColor, uint8_t action, uint8_t arg) {
+    CSeedFrom(name);
     CBox(s, x, y, w, h, CC_CELL, action ? CC_CELL_EDGE : CC_TAB);
     CText(s, x + 4, y + 4, CC_DIM, name);
     CText(s, x + 4, y + 14, valueColor, value);
@@ -255,6 +742,7 @@ static void CCell(const SSurf* s, TargetList* tl, int32_t x, int32_t y, int32_t 
 /* A one-line button with a centred label. */
 static void CButton(const SSurf* s, TargetList* tl, int32_t x, int32_t y, int32_t w, int32_t h, const char* label,
                     uint32_t textColor, uint8_t action, uint8_t arg) {
+    CSeedFrom(label);
     CBox(s, x, y, w, h, CC_BTN, CC_BTN_EDGE);
     CTextCentered(s, x + w / 2, y + (h - kUiGlyphH) / 2, textColor, label);
     AddTarget(tl, (float)x, (float)y, (float)(x + w), (float)(y + h), action, arg);
@@ -394,6 +882,18 @@ static int Compact_ChromeChanged(void) {
     return CompactChromeKey() != sCompactChromeKey;
 }
 
+/* The bar's material: planks, or a slab lit from above. */
+CC_COLD static void CBarDress(const SSurf* s, int32_t ty) {
+    if (sCc->skin == CC_SKIN_WOOD) {
+        CWoodGrain(s, 0, ty + (sCcTabsBottom ? 1 : 0), s->w, CC_TAB_H - 1, CC_BAR, sCc->artLo, 12);
+    } else if (sCc->skin == CC_SKIN_STONE) {
+        FillRect(s, 0, ty + (sCcTabsBottom ? 1 : 0), s->w, ty + (sCcTabsBottom ? 2 : 1),
+                 MixColor(CC_BAR, RGB(255, 255, 255), 128));
+        FillRect(s, 0, ty + CC_TAB_H - (sCcTabsBottom ? 1 : 2), s->w, ty + CC_TAB_H - (sCcTabsBottom ? 0 : 1),
+                 MixColor(CC_BAR, CC_TAB_EDGE, 96));
+    }
+}
+
 static void Compact_PaintTabBar(const SSurf* s, TargetList* tl, int activeTab, int settingsPage) {
     static const char* const* const kIcons[7] = { kIconMap,    kIconItems,   kIconQuest,
                                                   kIconStates, kIconRetro,   kIconOptions, kIconDebug };
@@ -404,6 +904,7 @@ static void Compact_PaintTabBar(const SSurf* s, TargetList* tl, int activeTab, i
     FillRect(s, 0, ty, s->w, ty + CC_TAB_H, CC_BAR);
     FillRect(s, 0, sCcTabsBottom ? ty : ty + CC_TAB_H - 1, s->w, sCcTabsBottom ? ty + 1 : ty + CC_TAB_H,
               CC_TAB_EDGE);
+    CBarDress(s, ty);
     sCompactChromeKey = CompactChromeKey();
     CStatus(s, ty);
 
@@ -411,6 +912,7 @@ static void Compact_PaintTabBar(const SSurf* s, TargetList* tl, int activeTab, i
     for (int i = 0; i < n; i++) {
         int32_t x = CC_TAB_X0 + i * CC_TAB_STEP;
         int on = activeTab == kTabs[i];
+        sCcSeed = 0x9E3779B9u * (uint32_t)(i + 1);
         CBox(s, x, ty + 2, CC_TAB_W, CC_TAB_H - 4, on ? CC_TAB_ON : CC_TAB, on ? CC_TAB_ON_EDGE : CC_TAB_EDGE);
         CIcon(s, x + CC_TAB_W / 2, ty + CC_TAB_H / 2, kIcons[i], on ? CC_TAB_ON_TEXT : CC_DIM);
         AddTarget(tl, (float)x, (float)ty, (float)(x + CC_TAB_W + 2), (float)(ty + CC_TAB_H), SS_ACT_TAB,
@@ -426,7 +928,7 @@ static void Compact_BoxPainter(uint32_t* pixels, int32_t bufW, int32_t bufH, int
                                int32_t w, int32_t h, int kind) {
     const SSurf surf = { pixels, bufW, bufH, stride };
     switch (kind) {
-        case SS_BOX_BACKDROP: FillRect(&surf, x, y, x + w, y + h, CC_BG); break;
+        case SS_BOX_BACKDROP: CBackdrop(&surf, x, y, x + w, y + h); break;
         case SS_BOX_PLATE: CBox(&surf, x, y, w, h, CC_CELL, CC_CELL_EDGE); break;
         default: CBox(&surf, x, y, w, h, MixColor(CC_CELL, CC_BG, 128), CC_TAB_EDGE); break;
     }
@@ -553,7 +1055,9 @@ static void CScrollTargets(TargetList* tl, int first, int32_t top, int32_t botto
 
 /* A group heading: its name dimmed, a rule running on to the right. */
 static void COptTitle(const SSurf* s, int32_t y, const char* title) {
-    int32_t w = CText(s, CC_MARGIN + 1, y, CC_DIM, title);
+    /* Straight on the backdrop, not on a cell. */
+    const int flat = sCc->skin == CC_SKIN_FLAT;
+    int32_t w = CText(s, CC_MARGIN + 1, y, flat ? CC_DIM : CC_TEXT, title);
     FillRect(s, CC_MARGIN + 1 + w + 4, y + 3, s->w - CC_MARGIN - 4, y + 4, CC_CELL_EDGE);
 }
 
@@ -579,7 +1083,7 @@ static int Compact_WebGuideNeedsPaint(void) {
 
 static void Compact_PaintOptions(const SSurf* s, TargetList* tl) {
     const int32_t top = CcContentTop(), bottom = CcContentBottom(s->h);
-    FillRect(s, 0, top, s->w, bottom, CC_BG);
+    CBackdrop(s, 0, top, s->w, bottom);
     SSurf v = *s;
     v.px = s->px + (size_t)top * (size_t)s->stride;
     v.h = bottom - top;
@@ -804,7 +1308,7 @@ static void PaintColourModePopup(const SSurf* s, TargetList* tl, int32_t top, in
 
 static void Compact_PaintColours(const SSurf* s, TargetList* tl, int popupOpen) {
     const int32_t top = CcContentTop(), bottom = CcContentBottom(s->h);
-    FillRect(s, 0, top, s->w, bottom, CC_BG);
+    CBackdrop(s, 0, top, s->w, bottom);
     /* The PREVIEW strip stays at the bottom of the content; only what is above it scrolls. */
     const int32_t previewTop = bottom - COL_PREVIEW_H - CC_MARGIN;
     SSurf v = *s;
@@ -1235,6 +1739,7 @@ static void Compact_PaintStatesList(const SSurf* s, TargetList* tl) {
         if (!SaveState_InfoAt(k, &info)) break;
         int32_t x, w;
         CColumn(body.w, 2, k % 2, 1, &x, &w);
+        sCcSeed = 0x9E3779B9u * (uint32_t)(k + 1);
         CBox(&body, x, y, w, cardH, CC_CELL, CC_CELL_EDGE);
         const int32_t ty = y + (cardH - STATES_CARD_THUMB_H) / 2;
         const uint16_t* thumb = info.hasThumb ? Compact_StatesCardThumb(info.id, &loads) : NULL;
@@ -1331,7 +1836,7 @@ static void Compact_PaintStatesDetail(const SSurf* s, TargetList* tl, uint32_t i
 }
 
 static void Compact_PaintStates(const SSurf* s, TargetList* tl) {
-    FillRect(s, 0, CcContentTop(), s->w, CcContentBottom(s->h), CC_BG);
+    CBackdrop(s, 0, CcContentTop(), s->w, CcContentBottom(s->h));
     if (!sStatesScanAsked && SaveState_Request(SAVE_STATE_JOB_SCAN, 0)) sStatesScanAsked = 1;
     Compact_StatesInvalidateThumbs();
     sStatesThumbPending = 0;
@@ -1391,7 +1896,7 @@ static void Compact_StatesCommand(int cmd) {
 
 static void Compact_PaintNoGame(const SSurf* s) {
     const int32_t top = CcContentTop(), bottom = CcContentBottom(s->h);
-    FillRect(s, 0, top, s->w, bottom, CC_BG);
+    CBackdrop(s, 0, top, s->w, bottom);
     const int32_t y = (top + bottom) / 2 - kUiGlyphH;
     CTextCentered(s, s->w / 2, y, CC_TEXT, "AVAILABLE ONCE A GAME IS LOADED");
     CTextCentered(s, s->w / 2, y + kUiGlyphH + 6, CC_DIM, "OPTIONS AND DEBUG WORK NOW");
@@ -1580,7 +2085,7 @@ static void Compact_PaintDebugSwitches(const SSurf* s, TargetList* tl) {
 
 static void Compact_PaintDebug(const SSurf* s, TargetList* tl, const SecondScreenSnapshot* snap, uint32_t tick,
                                uint32_t dumpFlashUntil, uint32_t loadStateFlashUntil, int loadStateResult) {
-    FillRect(s, 0, CcContentTop(), s->w, CcContentBottom(s->h), CC_BG);
+    CBackdrop(s, 0, CcContentTop(), s->w, CcContentBottom(s->h));
     if (sDebugPage == DBG_PAGE_SWITCHES) {
         Compact_PaintDebugSwitches(s, tl);
     } else {
@@ -1735,45 +2240,32 @@ static void Compact_MapFrame(const SSurf* s, int32_t x, int32_t y, int32_t w, in
     CBox(s, x, y, w, h, CC_CELL, CC_CELL_EDGE);
 }
 
-/* An item button's cell: its letter, the item's icon and its ammo; tapping it
+/* An item button, round as the console's: the item's icon and its ammo, with the button's bubble on its rim; tapping it
  * arms it for the next item tapped. `button` is 0 A, 1 B (the game's two
- * equip slots), 2 X, 3 Y (the port's soft slots, port_softslots.h). */
-static const char* const kCcButtonNames[4] = { "A", "B", "X", "Y" };
+ * equip slots), 2 X, 3 Y (the port's soft slots, port_softslots.h); with `layer`, the four of L held. */
+enum { CC_ROUND_R = 15 };
 
-static uint8_t Compact_ButtonItem(const SecondScreenSnapshot* snap, int button) {
-    switch (button) {
-        case 0: return snap->equippedA;
-        case 1: return snap->equippedB;
-        default: return Port_SoftSlots_GetAssignment(button - 2);
-    }
-}
-
-static void Compact_EquipCell(const SSurf* s, const SecondScreenSnapshot* snap, TargetList* tl, int32_t x,
-                              int32_t y, int32_t w, int32_t h, int button, int armed, uint32_t tick) {
+CC_COLD static void Compact_EquipButton(const SSurf* s, const SecondScreenSnapshot* snap, TargetList* tl, int32_t cx,
+                                int32_t cy, int button, int selected, int layer) {
+    const int32_t r = CC_ROUND_R;
     /* The selected button: where the items tapped in ITEMS go. */
-    (void)tick;
-    CBox(s, x, y, w, h, armed ? MixColor(CC_CELL, CC_ACCENT, 48) : CC_CELL, armed ? CC_ACCENT : CC_CELL_EDGE);
-    CText(s, x + 4, y + 4, CC_DIM, kCcButtonNames[button]);
-    const bool turbo = button >= 2 && Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), button - 2);
-    if (turbo) {
-        /* Not an item button any more: the turbo's icon stands where the
-         * item's would be, as on the top screen's X/Y button (the toast says
-         * why a tap does nothing). */
-        Port_SecondScreenRender_DrawTurboIcon(s->px, s->w, s->h, s->stride, x + w - 4 - 16, y + (h - 16) / 2, 1);
-    } else {
-        uint8_t itemId = Compact_ButtonItem(snap, button);
-        if (itemId >= ITEMID_BOTTLE1 && itemId < ITEMID_BOTTLE1 + 4) {
-            const uint8_t content = snap->bottleContents[itemId - ITEMID_BOTTLE1];
-            if (content != 0) itemId = content;
-        }
-        if (itemId != 0) {
-            const int32_t ix = x + w - 4 - 16, iy = y + (h - 16) / 2;
-            Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, ix, iy, 1, itemId);
-            /* "18/30" when it fits left of the icon, else the HUD's pair. */
-            DrawItemAmmoFraction(s, snap, itemId, x + 3, y + h - 11, w - 3 - 4 - 16 - 2);
-        }
+    CRoundButton(s, cx, cy, r, selected);
+    const int slot = Port_SoftSlots_OfButton(button + (layer ? 4 : 0));
+    uint8_t itemId = slot >= 0 ? Port_SoftSlots_GetAssignment(slot) : button == 0 ? snap->equippedA : snap->equippedB;
+    if (itemId >= ITEMID_BOTTLE1 && itemId < ITEMID_BOTTLE1 + 4) {
+        const uint8_t content = snap->bottleContents[itemId - ITEMID_BOTTLE1];
+        if (content != 0) itemId = content;
     }
-    AddTarget(tl, (float)x, (float)y, (float)(x + w), (float)(y + h), SS_ACT_RING, (uint8_t)(button + 1));
+    if (Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), button - 2)) {
+        /* Not an item button any more: the turbo's icon stands where the item's would be, as on the top
+         * screen's X/Y button (the toast says why a tap does nothing). */
+        Port_SecondScreenRender_DrawTurboIcon(s->px, s->w, s->h, s->stride, cx - 7, cy - 7, 1);
+    } else if (itemId != 0) {
+        Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, cx - 7, cy - 7, 1, itemId);
+        DrawItemAmmoFraction(s, snap, itemId, cx - 12, cy + 4, 16);
+    }
+    AddTarget(tl, (float)(cx - r), (float)(cy - r), (float)(cx + r + 1), (float)(cy + r + 1), SS_ACT_RING,
+              (uint8_t)(button + 1));
 }
 
 /* The columns the heart-row edge tile inks, at its right: the first heart's left outline, which the heart's own
@@ -1789,7 +2281,8 @@ static int32_t Compact_HeartEdgeInk(const SecondScreenThemeSprite* edge) {
 
 static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* snap, TargetList* tl, int32_t x,
                                  int32_t y, int32_t w, int32_t h, uint32_t tick, int armedRing) {
-    FillRect(s, x - 1, y, x, y + h, CC_CELL_EDGE);
+    (void)tick;
+    if (sCc->skin == CC_SKIN_FLAT) FillRect(s, x - 1, y, x, y + h, CC_CELL_EDGE);
     const int32_t ix = x + 3, iw = w - 6;
     int32_t cy = y + 2;
 
@@ -1821,7 +2314,15 @@ static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* sna
     }
     cy += ((maxHearts + cols - 1) / cols) * 8 + 4;
 
-    /* The charge meter while the HUD is hidden, else the R prompt. */
+    /* L held, or tapped here: the four buttons below show what they do with L. */
+    const int held = snap->softLayerHeld != 0;
+    UI_LOCK();
+    const int layer = held || sUi.softLayerPinned;
+    sUi.softLayerShown = (uint8_t)layer;
+    UI_UNLOCK();
+    /* The charge meter while the HUD is hidden, else L and R at the sidebar's two edges, each with what it does now over
+     * its middle, or as near as the edge lets it: R the game's own label (SPEAK, READ, LIFT...), L a fusion. */
+    const int32_t shoulderL = x, shoulderR = x + w;
     if (Port_SecondScreenChargeVisible(snap)) {
         const int steps = Port_SecondScreenChargeSteps(snap);
         const int32_t cell = (iw - 9) / 10;
@@ -1834,34 +2335,38 @@ static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* sna
             if (q) FillRect(s, cx + 1, cy + 1, cx + 1 + (cell - 2) * q / 4, cy + 7, sCc->barWarn);
         }
     } else {
-        /* The HUD's R button, always there as on the GBA's HUD, with the game's
-         * own label for what it does now (SPEAK, READ, LIFT..., in the game's
-         * language) laid out as the HUD has them: one element position, each
-         * sprite at its own piece offsets, the label's outline over the
-         * button's edge. The button sits at the sidebar's right edge whatever
-         * the label, which runs to its left. */
-        int32_t box[4];
+        const int32_t by = cy + 4; /* the buttons; the labels start at cy, clear of their letters */
+        int32_t box[4], span[2];
+        CShoulderL(s, shoulderL, by, layer, held);
         if (Port_SecondScreenTheme_RButtonBounds(0, box)) {
-            Port_SecondScreenTheme_DrawRButtonAt(s->px, s->w, s->h, s->stride, ix + iw - box[2], cy - box[1],
-                                                 snap->rActionFrame);
+            Port_SecondScreenTheme_DrawRButtonAt(s->px, s->w, s->h, s->stride, shoulderR - box[2], by - box[1], 0);
         } else {
-            const int32_t rw = 18, rx = ix + iw - rw;
-            CBox(s, rx, cy, rw, 14, CC_BTN, CC_BTN_EDGE);
-            CTextCentered(s, rx + rw / 2, cy + 4, CC_TEXT, "R");
+            const int32_t rw = 18, rx = shoulderR - rw;
+            CBox(s, rx, by, rw, 14, CC_BTN, CC_BTN_EDGE);
+            CTextCentered(s, rx + rw / 2, by + 4, CC_TEXT, "R");
         }
+        int32_t labelR = shoulderR; /* where R's label starts */
+        if (Port_SecondScreenTheme_ActionLabelSpan(snap->rActionFrame, span)) {
+            const int32_t lw = span[1] - span[0];
+            labelR = shoulderR - CC_SHOULDER_W / 2 - lw / 2;
+            if (labelR + lw > s->w - 1) labelR = s->w - 1 - lw; /* the screen's edge */
+            Port_SecondScreenTheme_DrawActionLabelAt(s->px, s->w, s->h, s->stride, labelR - span[0],
+                                                     cy + PORT_FUSE_LABEL_RISE, snap->rActionFrame);
+        }
+        if (snap->canFuse && !layer) CFuseLabel(s, shoulderL, labelR, cy, snap->language);
+        AddTarget(tl, (float)shoulderL, (float)(cy - 2), (float)(shoulderL + CC_SHOULDER_W + 6), (float)(cy + 22),
+                  SS_ACT_SOFTLAYER, 0);
     }
-    cy += 20;
+    cy += 22;
 
     /* A, B, X and Y as the console has them: a diamond, X on top, Y left,
      * A right, B below. */
     {
         const int selected = armedRing != 0 ? armedRing : 1; /* A until another is picked */
-        const int32_t cw = (iw - 2) / 2, ch = 30;
-        const int32_t mid = ix + (iw - cw) / 2;
-        Compact_EquipCell(s, snap, tl, mid, cy, cw, ch, 2, selected == 3, tick);
-        Compact_EquipCell(s, snap, tl, ix, cy + ch + 2, cw, ch, 3, selected == 4, tick);
-        Compact_EquipCell(s, snap, tl, ix + iw - cw, cy + ch + 2, cw, ch, 0, selected == 1, tick);
-        Compact_EquipCell(s, snap, tl, mid, cy + 2 * (ch + 2), cw, ch, 1, selected == 2, tick);
+        const int32_t r = CC_ROUND_R, mid = ix + iw / 2, dy = 28, top = cy + r;
+        const int32_t bx[4] = { mid + r + 1, mid, mid, mid - r - 1 }, by[4] = { top + dy, top + 2 * dy, top, top + dy };
+        for (int b = 0; b < 4; b++) Compact_EquipButton(s, snap, tl, bx[b], by[b], b, selected == b + 1, layer);
+        for (int b = 0; b < 4; b++) CButtonBadge(s, bx[b] - 10, by[b] - 10, b); /* after them all: they overlap */
     }
 
     /* Rupees, and keys in a dungeon, along the bottom. */
@@ -1914,7 +2419,7 @@ static void Compact_PaintSidebar(const SSurf* s, const SecondScreenSnapshot* sna
 
 /* A square cell for an item slot. */
 static void Compact_ItemCell(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t edge) {
-    CBox(s, x, y, w, h, CC_CELL, edge);
+    CSlot(s, x, y, w, h, edge, edge == CC_ACCENT);
 }
 
 /* 4 x 4 of cells in the content rectangle; returns the cell size. */
@@ -1928,8 +2433,12 @@ static int32_t Compact_GridCell(float rx0, float ry0, float rx1, float ry1, int3
 
 static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap, TargetList* tl, float rx0,
                                float ry0, float rx1, float ry1, uint32_t tick, int armedRing) {
-    FillRect(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2, CC_BG);
+    CBackdrop(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2);
     int32_t gx, gy;
+    {
+        const float in = (float)CPanel(s, (int32_t)rx0, (int32_t)ry0, (int32_t)(rx1 - rx0), (int32_t)(ry1 - ry0));
+        rx0 += in, ry0 += in, rx1 -= in, ry1 -= in;
+    }
     const int32_t cell = Compact_GridCell(rx0, ry0, rx1, ry1, &gx, &gy);
     /* The selected button stays selected (it is not a one-shot assignment),
      * so nothing in the grid blinks for it. */
@@ -1946,7 +2455,15 @@ static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap,
         const bool onX = itemId != 0 && itemId == softX && !Port_TurboButton_OwnsSoftSlot(turboButton, 0);
         const bool onY = itemId != 0 && itemId == softY && !Port_TurboButton_OwnsSoftSlot(turboButton, 1);
         uint32_t edge = CC_TAB;
-        if (equippedA || equippedB || onX || onY) edge = CC_ACCENT;
+        /* ... and the four with L (kept unlit there, the lantern is listed lit while it burns). */
+        bool onLayer[4], anyLayer = false;
+        for (int b = 0; b < 4; b++) {
+            const uint8_t soft = Port_SoftSlots_GetAssignment(PORT_SOFTSLOT_L_A + b);
+            onLayer[b] = itemId != 0 && (itemId == soft || (itemId == ITEMID_LANTERN_ON && soft == ITEMID_LANTERN_OFF)) &&
+                         !Port_TurboButton_OwnsSoftSlot(turboButton, b - 2);
+            anyLayer |= onLayer[b];
+        }
+        if (equippedA || equippedB || onX || onY || anyLayer) edge = CC_ACCENT;
         if (slot == pulseSlot) edge = (tick / 12u) & 1u ? CC_WARN : CC_ACCENT;
         Compact_ItemCell(s, x, y, cell, cell, itemId ? (edge == CC_TAB ? CC_CELL_EDGE : edge) : edge);
         if (itemId == 0) continue;
@@ -1961,22 +2478,27 @@ static void Compact_PaintItems(const SSurf* s, const SecondScreenSnapshot* snap,
         const int32_t ix = x + (cell - 16 * scale) / 2, iy = y + (cell - 16 * scale) / 2 - 2;
         Port_SecondScreenRender_DrawItemIcon(s->px, s->w, s->h, s->stride, ix, iy, scale, iconId);
         DrawItemAmmoFraction(s, snap, itemId, x + 2, y + cell - 10, cell - 4); /* "18/30", the bag's size too */
-        /* Its buttons, A B X Y in that order, along the top. */
-        char letters[5];
-        int nl = 0;
-        if (equippedA) letters[nl++] = 'A';
-        if (equippedB) letters[nl++] = 'B';
-        if (onX) letters[nl++] = 'X';
-        if (onY) letters[nl++] = 'Y';
-        letters[nl] = 0;
-        if (nl) CText(s, x + 4, y + 4, CC_ACCENT, letters);
+        /* Its button, along the top: A, B, X or Y, or L and one of them. */
+        int32_t bx = x + 7;
+        for (int b = 0; itemId != 0 && b < 4; b++) {
+            if (!onLayer[b]) continue;
+            CButtonBadge(s, bx, y + 7, 4);
+            CButtonBadge(s, bx + 11, y + 7, b);
+            bx += 23;
+        }
+        const bool on[4] = { equippedA, equippedB, onX, onY };
+        for (int b = 0; b < 4; b++) {
+            if (!on[b]) continue;
+            CButtonBadge(s, bx, y + 7, b);
+            bx += 12;
+        }
         AddTarget(tl, (float)x, (float)y, (float)(x + cell), (float)(y + cell), SS_ACT_ITEM, itemId);
     }
 }
 
 static void Compact_PaintQuestList(const SSurf* s, const SecondScreenSnapshot* snap, TargetList* tl, float rx0,
                                    float ry0, float rx1, float ry1, int view) {
-    FillRect(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2, CC_BG);
+    CBackdrop(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2);
     CBox(s, (int32_t)rx0, (int32_t)ry0, (int32_t)(rx1 - rx0), (int32_t)(ry1 - ry0), CC_CELL, CC_CELL_EDGE);
     const int32_t px = (int32_t)rx0 + 3, py = (int32_t)ry0 + 3, pw = (int32_t)(rx1 - rx0) - 6;
     const int32_t ph = (int32_t)(ry1 - ry0) - 6 - 22;
@@ -1994,8 +2516,12 @@ static void Compact_PaintQuest(const SSurf* s, const SecondScreenSnapshot* snap,
         Compact_PaintQuestList(s, snap, tl, rx0, ry0, rx1, ry1, questView);
         return;
     }
-    FillRect(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2, CC_BG);
+    CBackdrop(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2);
     int32_t gx, gy;
+    {
+        const float in = (float)CPanel(s, (int32_t)rx0, (int32_t)ry0, (int32_t)(rx1 - rx0), (int32_t)(ry1 - ry0));
+        rx0 += in, ry0 += in, rx1 -= in, ry1 -= in;
+    }
     const int32_t cell = Compact_GridCell(rx0, ry0, rx1, ry1, &gx, &gy);
 
     /* What each of the sixteen cells holds, as the old grid did. */
@@ -2085,7 +2611,7 @@ static void Compact_PaintDungeonView(const SSurf* s, const SecondScreenSnapshot*
                                      const SecondScreenDungeonMapInfo* info, int viewFloor) {
     {
         /* Name strip, floor buttons down the left, the floor map beside them. */
-        FillRect(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2, CC_BG);
+        CBackdrop(s, (int32_t)rx0 - 1, (int32_t)ry0 - 2, (int32_t)rx1 + 1, (int32_t)ry1 + 2);
         const char* dname = snap->dungeonIdx < 7 ? kDungeonNames[snap->dungeonIdx] : NULL;
         int32_t top = (int32_t)ry0;
         if (dname) {
@@ -2174,7 +2700,7 @@ static void Compact_PaintDungeonView(const SSurf* s, const SecondScreenSnapshot*
 }
 
 static void Compact_PaintNoMap(const SSurf* s, int x0, int y0, int x1, int y1) {
-    FillRect(s, x0 - 1, y0 - 2, x1 + 1, y1 + 2, CC_BG);
+    CBackdrop(s, x0 - 1, y0 - 2, x1 + 1, y1 + 2);
     CBox(s, x0, y0, x1 - x0, y1 - y0, CC_CELL, CC_CELL_EDGE);
     CTextCentered(s, (x0 + x1) / 2, (y0 + y1) / 2 - 8, CC_TEXT, "NO MAP YET");
     CTextCentered(s, (x0 + x1) / 2, (y0 + y1) / 2 + 4, CC_DIM, "FIND THE HYRULE MAP");
@@ -2437,6 +2963,7 @@ static void Compact_PaintRaList(const SSurf* s, TargetList* tl) {
         RaAchievement a;
         if (!RetroAch_CopyAt(page * RA_PER_PAGE + k, &a)) break;
         const int32_t cy = y + k * (cardH + CC_GAP);
+        sCcSeed = 0x9E3779B9u * (uint32_t)(k + 1);
         CBox(s, CC_MARGIN, cy, cardW, cardH, CC_CELL, a.unlocked ? CC_GOOD : CC_CELL_EDGE);
         const int32_t by = cy + (cardH - kRaBadgeSmall) / 2;
         RaBadge(s, CC_MARGIN + 3, by, kRaBadgeSmall, &a);
@@ -2495,7 +3022,7 @@ static void Compact_PaintRaDetail(const SSurf* s, TargetList* tl, uint32_t id) {
 }
 
 static void Compact_PaintRetroAch(const SSurf* s, TargetList* tl) {
-    FillRect(s, 0, CcContentTop(), s->w, CcContentBottom(s->h), CC_BG);
+    CBackdrop(s, 0, CcContentTop(), s->w, CcContentBottom(s->h));
     sRaPaintedVersion = RetroAch_Version();
     const uint32_t id = sRaOpenId;
     if (id) Compact_PaintRaDetail(s, tl, id);

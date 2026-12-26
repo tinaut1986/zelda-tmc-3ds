@@ -935,10 +935,14 @@ bool Port_Config_InputEdgePressed(PortInput input) {
 bool Port_Config_SoftSlotPressed(int slot) {
     /* The turbo button is not an item button: holding it fast-forwards and it
      * assigns nothing in the pause menu (port_turbo_button.h). */
-    if (Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), slot)) return false;
+    if (Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), slot >= 6 ? slot - 6 : slot)) return false;
     const u32 held = (u32)Platform3DS_KeysHeld();
-    static const u32 masks[4] = { 1u << 10, 1u << 11, 1u << 14, 1u << 15 };
-    return slot >= 0 && slot < 4 && (held & masks[slot]) != 0;
+    /* X, Y, ZL, ZR; then A, B, X and Y for the L layer (port_softslots.c). */
+    static const u32 masks[8] = { 1u << 10, 1u << 11, 1u << 14, 1u << 15, 1u << 0, 1u << 1, 1u << 10, 1u << 11 };
+    return slot >= 0 && slot < 8 && (held & masks[slot]) != 0;
+}
+bool Port_Config_SoftLayerHeld(void) {
+    return ((u32)Platform3DS_KeysHeld() & (1u << 9)) != 0; /* KEY_L */
 }
 bool Port_Config_GetLeftStick(float* outX, float* outY) {
     float x = 0.0f;

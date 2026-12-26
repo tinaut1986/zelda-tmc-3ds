@@ -408,6 +408,11 @@ void Port_Config_CloseGamepads(void);
 bool Port_Config_InputEdgePressed(PortInput input);
 /* Soft-slot input poll, indexed 0..3 (X, Y, L2, R2). */
 bool Port_Config_SoftSlotPressed(int slot);
+#ifdef TMC_3DS
+/* There, 4..7 are A, B, X and Y themselves (port_softslots.h's L layer), and
+ * this is the L that chooses it. */
+bool Port_Config_SoftLayerHeld(void);
+#endif
 
 /* OPTIONS -> GAME -> TURBO BUTTON (port_turbo_button.h): 0 OFF, 1 X, 2 Y.
  * Holding the chosen button fast-forwards at Port_Config_GetTurboMultiplier();

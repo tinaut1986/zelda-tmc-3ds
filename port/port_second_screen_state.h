@@ -69,6 +69,11 @@ typedef struct {
      * slot matches what the real pause menu marks. */
     uint8_t equippedSlotA;
     uint8_t equippedSlotB;
+    /* 3DS: the soft slots' items (port_softslots.h), and L held, which shows its layer of them. */
+    uint8_t softItems[8];
+    uint8_t softLayerHeld;
+    /* L would start a kinstone fusion now (port_fuse_label.h). */
+    uint8_t canFuse;
     uint8_t health;    /* 8 units per heart */
     uint8_t maxHealth;
     /* Sword charge state for the bottom-screen replacement HUD.  The top

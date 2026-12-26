@@ -1647,3 +1647,13 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   draw, through a tail of the index buffer. Copying the vertices with each sprite's eye shift added, so that different depths
   shared a draw too, gained nothing (3D stayed at 50 fps) and was dropped; the rest of the 3D frame has no single large cost.
   GPU CHECK differs whenever the console shows 3D: the reference has no eye shift. Compare with the slider down.
+- **2026-12-26** Bottom screen: A, B, X and Y are round, in the game's own button style, their letter on the rim in its colour. Four
+  themes made from the game (PAUSE, PAUSE NIGHT, DIALOGUE, MINISH) join the four palettes, owner's choice to keep all of them; their
+  cells, buttons and tabs are of the theme's material too (worn stone, message window, planks: `CBox`), with marks that come from the
+  cell's label so that they do not crawl while the page scrolls.
+- **2026-12-26** L layer: while L is held, L+A, L+B, L+X and L+Y are four more item buttons, shown on both screens and assigned by
+  touch or in the pause menu (`port_softslots`; the file grew from 4 to 8 slots, old ones still load). With nothing assigned L is just
+  the game's L; facing someone who can fuse kinstones L still starts the fusion. ZL/ZR combinations are not decided.
+- **2026-12-26** L says "Fuse" when someone in front can fuse kinstones (`port_fuse_label.c`); the original only shows the thought
+  bubble. Lettered like the game's R labels, centred on the button on the bottom screen; the word in each language is the one that
+  fits beside that language's longest R label likely to appear with it (FR Unir, DE Fusion, IT Unire).

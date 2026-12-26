@@ -320,6 +320,11 @@ int32_t Port_SecondScreenTheme_DrawHeartInUse(uint32_t* pixels, int32_t bufW, in
  * bottom, exclusive); 0 while the art isn't decoded. A frameId of 0 is the
  * button alone. */
 int Port_SecondScreenTheme_RButtonBounds(uint8_t frameId, int32_t box[4]);
+/* The columns a label covers relative to its element position (left, right, exclusive); 0 if there is none. */
+int Port_SecondScreenTheme_ActionLabelSpan(uint8_t frameId, int32_t span[2]);
+/* The label alone, for the element position (x, y). */
+void Port_SecondScreenTheme_DrawActionLabelAt(uint32_t* pixels, int32_t bufW, int32_t bufH, int32_t stride,
+                                              int32_t x, int32_t y, uint8_t frameId);
 int Port_SecondScreenTheme_DrawRButtonAt(uint32_t* pixels, int32_t bufW, int32_t bufH, int32_t stride,
                                          int32_t x, int32_t y, uint8_t frameId);
 

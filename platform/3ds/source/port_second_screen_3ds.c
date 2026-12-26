@@ -45,6 +45,8 @@ static void ResetIdleOnlyState(void) {
     sUi.mapLive = 0;
     sMapCameraMoving = 0;
     sUi.armedRing = 0;
+    sUi.softLayerPinned = 0;
+    sUi.softLayerShown = 0;
     sUi.floorPreview = SS_NO_FLOOR;
     sUi.playerFloorDisp = SS_NO_FLOOR;
     sUi.regionState = SS_REGION_OFF;
@@ -312,7 +314,9 @@ int Port_SecondScreen_3DS_HudChanged(const SecondScreenSnapshot* previous, const
            previous->dungeonKeys != current->dungeonKeys || previous->topHudHidden != current->topHudHidden ||
            previous->chargeAction != current->chargeAction ||
            (current->chargeAction != 0 && previous->chargeTimer != current->chargeTimer) ||
-           previous->equippedA != current->equippedA || previous->equippedB != current->equippedB;
+           previous->equippedA != current->equippedA || previous->equippedB != current->equippedB ||
+           previous->softLayerHeld != current->softLayerHeld || previous->canFuse != current->canFuse ||
+           memcmp(previous->softItems, current->softItems, sizeof(current->softItems)) != 0;
 }
 
 int Port_SecondScreen_3DS_SnapshotChangeNeedsRefresh(const SecondScreenSnapshot* previous,

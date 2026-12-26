@@ -20,8 +20,10 @@
 #include "port_widescreen.h"
 #endif
 #ifdef TMC_3DS
+#include "port_fuse_label.h"
 #include "port_hud_xy.h"
 #include "port_softslots.h"
+#include "port_runtime_config.h"
 #include "port_turbo_button.h"
 #include "port_turbo_icon.h"
 
@@ -74,6 +76,10 @@ void EraseChargeBar(void);
 #ifdef TMC_3DS
 #define HUD_XY_STEP 12        /* half the A-B distance of the game's layout */
 #define HUD_XY_DIAMOND_Y 0x2a /* the middle row of the diamond (A and Y) */
+/* L stands at R's height, as far left of it as R's longest label ("Abbrechen") reaches. */
+#define HUD_L_LEFT_OF_R 55
+/* A's column in the diamond: 9 px left of the game's, so the diamond is centred between L and R. */
+#define HUD_XY_A_X (0xd0 - 9)
 #endif
 
 static s16 HudButtonTargetX(u32 type) {
@@ -217,16 +223,33 @@ void UpdateUIElements(void) {
     }
 }
 
+#ifdef TMC_3DS
+/* The L layer is on show (L held, port_softslots.h): A, B, X and Y wear its items. */
+static bool sHudLayer;
+static void DrawHudLayer(void);
+#endif
+
 void DrawUIElements(void) {
     u32 index;
     UIElement* element;
     UIElementDefinition* definition;
+#ifdef TMC_3DS
+    const bool layer = sHudLayer;
+    if (layer) {
+        DrawHudLayer(); /* first: an earlier OAM entry is on top, as the items are over their bubbles */
+    }
+#endif
 
     for (index = 0; index < MAX_UI_ELEMENTS; index++) {
         element = &gHUD.elements[index];
         if (element->used == 1 && element->unk_0_1 == 1) {
 #ifdef PC_PORT
             if (element->type > UI_ELEMENT_TEXT_B) {
+                continue;
+            }
+#endif
+#ifdef TMC_3DS
+            if (layer && (element->type == UI_ELEMENT_ITEM_A || element->type == UI_ELEMENT_ITEM_B)) {
                 continue;
             }
 #endif
@@ -256,44 +279,53 @@ static u32 HudXYItem(int slot) {
     return itemId < 128 ? itemId : 0;
 }
 
+/* The item's icon with its ammo, in the tiles of icon slot `slot` (port_hud_xy.h). */
+static void DrawHudXYIcon(unsigned slot, u32 itemId, s16 x, s16 y) {
+    const UIElementDefinition* item = &gUIElementDefinitions[UI_ELEMENT_ITEM_A];
+    if (itemId == 0 || gSpriteAnimations_322[itemId] == NULL) {
+        return;
+    }
+    const Frame* frame = gSpriteAnimations_322[itemId];
+    const SpritePtr* sprite = Port_GetSpritePtr(item->spriteIndex);
+    int count = -1;
+    u32 max = 1;
+    switch (itemId) {
+        case 7:
+        case 8:
+            count = gSave.stats.bombCount;
+            max = gBombBagSizes[gSave.stats.bombBagType];
+            break;
+        case 9:
+        case 10:
+            count = gSave.stats.arrowCount;
+            max = gQuiverSizes[gSave.stats.quiverType];
+            break;
+    }
+    if (sprite != NULL && sprite->frames != NULL && sprite->ptr != NULL &&
+        sprite->frames[frame->index].numTiles <= PORT_HUD_XY_ICON_MAX_TILES) {
+        const SpriteFrame* tiles = &sprite->frames[frame->index];
+        const u32 first = gOAMControls.updated;
+        gOamCmd.x = x;
+        gOamCmd.y = y;
+        gOamCmd._4 = item->unk_0;
+        gOamCmd._6 = item->unk_2;
+        gOamCmd._8 = ((count >= 0 && (u32)count >= max) ? 4 : 3) << 12 | PORT_HUD_XY_ICON_TILE(slot);
+        DrawDirect(item->spriteIndex, frame->index);
+        Port_HudXY_AddIcon(slot, first, gOAMControls.updated, (const u8*)sprite->ptr + tiles->firstTileIndex * 0x20,
+                           tiles->numTiles, count);
+    }
+}
+
 static void DrawHudXYButton(unsigned slot, s16 x, s16 y) {
     const UIElementDefinition* button = &gUIElementDefinitions[UI_ELEMENT_BUTTON_A];
-    const UIElementDefinition* item = &gUIElementDefinitions[UI_ELEMENT_ITEM_A];
-    const u32 itemId = HudXYItem(slot);
     const bool turbo = Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), (int)slot);
     u32 first;
 
+    if (!turbo) {
+        DrawHudXYIcon(slot, HudXYItem(sHudLayer ? PORT_SOFTSLOT_L_X + (int)slot : (int)slot), x, y);
+    }
     gOamCmd.x = x;
     gOamCmd.y = y;
-    if (!turbo && itemId != 0 && gSpriteAnimations_322[itemId] != NULL) {
-        const Frame* frame = gSpriteAnimations_322[itemId];
-        const SpritePtr* sprite = Port_GetSpritePtr(item->spriteIndex);
-        int count = -1;
-        u32 max = 1;
-        switch (itemId) {
-            case 7:
-            case 8:
-                count = gSave.stats.bombCount;
-                max = gBombBagSizes[gSave.stats.bombBagType];
-                break;
-            case 9:
-            case 10:
-                count = gSave.stats.arrowCount;
-                max = gQuiverSizes[gSave.stats.quiverType];
-                break;
-        }
-        if (sprite != NULL && sprite->frames != NULL && sprite->ptr != NULL &&
-            sprite->frames[frame->index].numTiles <= PORT_HUD_XY_ICON_MAX_TILES) {
-            const SpriteFrame* tiles = &sprite->frames[frame->index];
-            first = gOAMControls.updated;
-            gOamCmd._4 = item->unk_0;
-            gOamCmd._6 = item->unk_2;
-            gOamCmd._8 = ((count >= 0 && (u32)count >= max) ? 4 : 3) << 12 | PORT_HUD_XY_ICON_TILE(slot);
-            DrawDirect(item->spriteIndex, frame->index);
-            Port_HudXY_AddIcon(slot, first, gOAMControls.updated, (const u8*)sprite->ptr + tiles->firstTileIndex * 0x20,
-                               tiles->numTiles, count);
-        }
-    }
     first = gOAMControls.updated;
     gOamCmd._4 = button->unk_0;
     gOamCmd._6 = button->unk_2;
@@ -328,11 +360,101 @@ static void DrawHudXYButton(unsigned slot, s16 x, s16 y) {
     Port_HudXY_AddBubble(slot, first, gOAMControls.updated);
 }
 
+/* The L button: the game's R mirrored, with its own letter (hud_xy_3ds.c), lit and a pixel lower while held; with
+ * `fuse`, what it would do, on it as R's label is on R or, if too long, to its left. (x, y) is where an R would go. */
+static void DrawHudShoulder(s16 x, s16 y, bool held, bool fuse) {
+    static u8 sLabel[PORT_FUSE_LABEL_W * PORT_FUSE_LABEL_H];
+    static u8 sLabelWidth;
+    static u8 sLabelLanguage = 0xff;
+    const UIElementDefinition* button = &gUIElementDefinitions[UI_ELEMENT_BUTTON_R];
+    struct OamData pieces[4];
+    const u32 first = gOAMControls.updated;
+    u32 count, i, end;
+    s32 left = 0x7fff, top = 0xff;
+
+    gOamCmd.x = x;
+    gOamCmd.y = y;
+    gOamCmd._4 = button->unk_0;
+    gOamCmd._6 = button->unk_2;
+    gOamCmd._8 = button->unk_4;
+    DrawDirect(button->spriteIndex, UI_ELEMENT_BUTTON_R);
+    count = gOAMControls.updated - first;
+    gOAMControls.updated = (u8)first;
+    if (count == 0 || count > ARRAY_COUNT(pieces) || first + 3 > 0x80) {
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        pieces[i] = gOAMControls.oam[first + i];
+        if (pieces[i].x < left) left = pieces[i].x;
+        if (pieces[i].y < top) top = pieces[i].y;
+    }
+    struct OamData obj = pieces[0];
+    obj.shape = 1;
+    obj.size = 2; /* 32x16 */
+    obj.matrixNum = 0;
+    obj.x = (u16)left;
+    obj.y = (u8)(top + (held ? 1 : 0));
+    obj.tileNum = PORT_HUD_XY_SHOULDER_TILE;
+    const struct OamData shoulder = obj;
+    if (!fuse) {
+        gOAMControls.oam[gOAMControls.updated++] = shoulder;
+        Port_HudXY_AddShoulder(first, gOAMControls.updated, pieces, count, held);
+        return;
+    }
+    /* The label first: an earlier OAM entry is on top. */
+    if (sLabelLanguage != gSaveHeader->language) {
+        sLabelLanguage = gSaveHeader->language;
+        sLabelWidth = (u8)Port_FuseLabel_Build(RegionSaveSlotToLanguage(sLabelLanguage), sLabel);
+    }
+    obj.x = (u16)(Port_FuseLabel_OverButton(sLabelWidth, RegionSaveSlotToLanguage(sLabelLanguage))
+                      ? left + PORT_FUSE_LABEL_OVER_X
+                      : left - sLabelWidth);
+    obj.y = (u8)(y - PORT_FUSE_LABEL_RISE);
+    obj.tileNum = PORT_HUD_XY_LABEL_TILE;
+    gOAMControls.oam[gOAMControls.updated++] = obj;
+    if (sLabelWidth > 32) {
+        obj.x += 32;
+        obj.shape = 0;
+        obj.size = 1; /* 16x16 */
+        obj.tileNum += 8;
+        gOAMControls.oam[gOAMControls.updated++] = obj;
+    }
+    end = gOAMControls.updated;
+    Port_HudXY_AddLabel(first, end, sLabel);
+    gOAMControls.oam[gOAMControls.updated++] = shoulder;
+    Port_HudXY_AddShoulder(end, gOAMControls.updated, pieces, count, held);
+}
+
+/* L in play: always in Full View, as R, X and Y are; in the narrower views only while it has something to say. */
+static void DrawHudShoulderGameplay(void) {
+    const UIElement* r = FindUIElement(UI_ELEMENT_BUTTON_R);
+    const int width = Port_Widescreen_HudTargetViewWidth();
+    const bool held = Port_Config_SoftLayerHeld();
+    const bool fuse = width >= 240 && !sHudLayer && Port_FuseAvailable();
+    if (r != NULL && r->unk_0_1 == 1 &&
+        (fuse || sHudLayer || (width == 400 && Port_Widescreen_HudTargetViewHeight() == 240))) {
+        DrawHudShoulder(r->x - HUD_L_LEFT_OF_R, r->y, held, fuse);
+    }
+}
+
+/* The L layer's items on A and B, in place of the save's. */
+static void DrawHudLayer(void) {
+    const UIElement* a = FindUIElement(UI_ELEMENT_BUTTON_A);
+    const UIElement* b = FindUIElement(UI_ELEMENT_BUTTON_B);
+    if (a != NULL && a->unk_0_1 == 1) {
+        DrawHudXYIcon(2, HudXYItem(PORT_SOFTSLOT_L_A), a->x, a->y);
+    }
+    if (b != NULL && b->unk_0_1 == 1) {
+        DrawHudXYIcon(3, HudXYItem(PORT_SOFTSLOT_L_B), b->x, b->y);
+    }
+}
+
 static void DrawHudXY(void) {
     /* InitUI lays out the diamond on every room load; a save state written with
-     * the old side-by-side layout gets it here, and A/B slide into place. */
+     * another layout gets it here, and A/B slide into place. */
+    gHUD.buttonX[0] = HUD_XY_A_X;
     gHUD.buttonY[0] = HUD_XY_DIAMOND_Y;
-    gHUD.buttonX[1] = 0xd0 - HUD_XY_STEP;
+    gHUD.buttonX[1] = HUD_XY_A_X - HUD_XY_STEP;
     gHUD.buttonY[1] = HUD_XY_DIAMOND_Y + HUD_XY_STEP;
     const UIElement* a = FindUIElement(UI_ELEMENT_BUTTON_A);
     if (a == NULL || a->unk_0_1 != 1) {
@@ -354,9 +476,9 @@ void Port_UI_PausePlaceButtons(void) {
     if (!PauseHudBeside()) {
         return;
     }
-    gHUD.buttonX[0] = 0xd0 + 160 - 80;
+    gHUD.buttonX[0] = HUD_XY_A_X + 160 - 80;
     gHUD.buttonY[0] = HUD_XY_DIAMOND_Y - 40;
-    gHUD.buttonX[1] = 0xd0 - HUD_XY_STEP + 160 - 80;
+    gHUD.buttonX[1] = HUD_XY_A_X - HUD_XY_STEP + 160 - 80;
     gHUD.buttonY[1] = HUD_XY_DIAMOND_Y + HUD_XY_STEP - 40;
 }
 
@@ -385,14 +507,18 @@ void Port_UI_PauseDrawElements(void) {
         return;
     }
     Port_Draw_SetPauseHudBeside(beside);
+    sHudLayer = beside && Port_Config_SoftLayerHeld(); /* what L with A, B, X and Y would put there */
     DrawUIElements();
     if (beside) {
         const UIElement* a = FindUIElement(UI_ELEMENT_BUTTON_A);
         if (a != NULL && a->unk_0_1 == 1) {
             DrawHudXYButton(0, a->x - HUD_XY_STEP, a->y - HUD_XY_STEP);
             DrawHudXYButton(1, a->x - 2 * HUD_XY_STEP, a->y);
+            /* Where the game's HUD has it, from A's place in the diamond. */
+            DrawHudShoulder(a->x + (0xd8 - HUD_XY_A_X) - HUD_L_LEFT_OF_R, a->y + (0xe - HUD_XY_DIAMOND_Y), sHudLayer, false);
         }
     }
+    sHudLayer = false;
     Port_Draw_SetPauseHudBeside(0);
 }
 #endif
@@ -409,9 +535,14 @@ void Port_UI_PauseDrawElements(void) {
 void DrawUIElementsGameplay(void) {
     extern bool Port_Config_GetHideTopHud(void);
     if (!Port_Config_GetHideTopHud()) {
+#ifdef TMC_3DS
+        sHudLayer = Port_SoftSlots_LayerActive();
+        DrawHudShoulderGameplay();
+#endif
         DrawUIElements();
 #ifdef TMC_3DS
         DrawHudXY();
+        sHudLayer = false;
 #endif
     }
 }
@@ -540,11 +671,12 @@ void InitUI(bool32 keepHealthAndRupees) {
     gHUD.buttonY[1] = 0x1c;
     gHUD.buttonY[2] = 0xe;
 #ifdef TMC_3DS
-    /* A, B, X and Y as the console's diamond (P2.6): A keeps its column, B goes
-     * below between A and Y, X above; Y and X are drawn from A (DrawHudXY). The
-     * diamond sits under R and its label. */
+    /* A, B, X and Y as the console's diamond (P2.6): B goes below between A
+     * and Y, X above; Y and X are drawn from A (DrawHudXY). The diamond sits under
+     * L, R and their labels. */
+    gHUD.buttonX[0] = HUD_XY_A_X;
     gHUD.buttonY[0] = HUD_XY_DIAMOND_Y;
-    gHUD.buttonX[1] = 0xd0 - HUD_XY_STEP;
+    gHUD.buttonX[1] = HUD_XY_A_X - HUD_XY_STEP;
     gHUD.buttonY[1] = HUD_XY_DIAMOND_Y + HUD_XY_STEP;
 #endif
     // TODO why is this array cleared again? Is it filled by the function calls in the mean time?

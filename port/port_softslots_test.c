@@ -1,0 +1,95 @@
+/* The L layer of the soft slots on the 3DS (port_softslots.c): what A, B, X and
+ * Y fire with and without L, and which layer a button keeps while it is held.
+ * Built with TMC_3DS. */
+#include "port_softslots.h"
+#include "port_runtime_config.h"
+
+#include <stdio.h>
+#include <string.h>
+
+enum { A = 1, B = 2, X = 4, Y = 8, L = 16 };
+enum { SWORD = 1, BOMBS = 7, BOW = 9, SHIELD = 13, BOOTS = 21, OCARINA = 23, NOT_OWNED = 20 };
+
+static int sKeys, sFailures;
+static bool sAllowed = true;
+
+const struct {
+    unsigned char menuSlot;
+    unsigned char rest[7];
+} gItemMetaData[1];
+
+unsigned int GetInventoryValue(unsigned int item) {
+    return item != NOT_OWNED;
+}
+bool Port_SoftSlots_LayerAllowed(void) {
+    return sAllowed;
+}
+bool Port_Config_SoftLayerHeld(void) {
+    return (sKeys & L) != 0;
+}
+bool Port_Config_SoftSlotPressed(int slot) {
+    static const int kKeys[8] = { X, Y, 0, 0, A, B, X, Y };
+    return (sKeys & kKeys[slot]) != 0;
+}
+
+#define CHECK(c)                                          \
+    do {                                                  \
+        if (!(c)) {                                       \
+            printf("line %d: %s\n", __LINE__, #c);        \
+            sFailures++;                                  \
+        }                                                 \
+    } while (0)
+
+/* The item fired through B with these keys down; 0xFF: none. */
+static int Fires(int keys) {
+    sKeys = keys;
+    Port_SoftSlots_Update();
+    return Port_SoftSlots_IsBHeld() ? Port_SoftSlots_GetEffectiveBItem(0xFF) : 0xFF;
+}
+
+int main(void) {
+    remove("tmc.softslots");
+    Port_SoftSlots_Init();
+    Port_SoftSlots_SetAssignment(0, BOW);
+    Port_SoftSlots_SetAssignment(1, SHIELD);
+
+    /* Nothing on L: it changes nothing. */
+    CHECK(Fires(X) == BOW && Fires(0) == 0xFF);
+    CHECK(Fires(L) == 0xFF && !Port_SoftSlots_LayerActive());
+    CHECK(Fires(L | X) == BOW && Fires(0) == 0xFF);
+    Port_SoftSlots_SetAssignment(PORT_SOFTSLOT_L_A, NOT_OWNED);
+    CHECK(Fires(L) == 0xFF && !Port_SoftSlots_LayerActive());
+
+    Port_SoftSlots_SetAssignment(PORT_SOFTSLOT_L_A, BOOTS);
+    Port_SoftSlots_SetAssignment(PORT_SOFTSLOT_L_X, OCARINA);
+    CHECK(Fires(0) == 0xFF && Fires(A) == 0xFF && Fires(B) == 0xFF); /* the save's own */
+    CHECK(Fires(0) == 0xFF && Fires(L) == 0xFF && Port_SoftSlots_LayerActive());
+    CHECK(Fires(L | A) == BOOTS && Fires(L) == 0xFF);
+    CHECK(Fires(L | X) == OCARINA && Fires(L) == 0xFF);
+    CHECK(Fires(L | Y) == 0xFF && Fires(L) == 0xFF); /* empty: not Y's shield */
+
+    /* An item in use goes on when L comes or goes. */
+    CHECK(Fires(L | A) == BOOTS && Fires(A) == BOOTS && Fires(0) == 0xFF && Fires(A) == 0xFF && Fires(0) == 0xFF);
+    CHECK(Fires(X) == BOW && Fires(L | X) == BOW && Fires(L) == 0xFF && Fires(L | X) == OCARINA && Fires(0) == 0xFF);
+
+    /* Not in play (a message, a menu). */
+    sAllowed = false;
+    CHECK(Fires(L | A) == 0xFF && !Port_SoftSlots_LayerActive() && Fires(0) == 0xFF);
+    sAllowed = true;
+
+    /* The file: all eight slots, and the four of a file from before the layer. */
+    Port_SoftSlots_Load();
+    CHECK(Port_SoftSlots_GetAssignment(0) == BOW && Port_SoftSlots_GetAssignment(PORT_SOFTSLOT_L_X) == OCARINA);
+    FILE* f = fopen("tmc.softslots", "wb");
+    if (f) {
+        fwrite("TMCSS1\x07\x0d\0\0", 1, 10, f);
+        fclose(f);
+    }
+    Port_SoftSlots_Load();
+    CHECK(Port_SoftSlots_GetAssignment(0) == BOMBS && Port_SoftSlots_GetAssignment(1) == SHIELD);
+    CHECK(Port_SoftSlots_GetAssignment(PORT_SOFTSLOT_L_A) == 0);
+    remove("tmc.softslots");
+
+    if (sFailures == 0) printf("port_softslots_test: ok\n");
+    return sFailures != 0;
+}

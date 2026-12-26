@@ -16,6 +16,7 @@
 #include "player.h"
 #include "enemy.h"
 #include "message.h"
+#include "main.h"
 #include "ui.h"
 
 #ifdef PC_PORT
@@ -359,56 +360,61 @@ void PutItemOnSlot(u32 itemId) {
 }
 
 #ifdef TMC_3DS
-/* A, B, X and Y (0-3; X and Y are the port's soft slots, port_softslots.c) follow A and B's rule: an item is on one
- * button only, so putting it on a button moves it there, the button it left taking what this one had; putting it
- * again on its own button changes nothing (nothing is unequipped that way). The same item is the same menu slot,
- * as ForceEquipItem compares them (the lantern lit or not, each bottle). A soft slot keeps the lantern unlit. */
+bool Port_SoftSlots_LayerAllowed(void) {
+    return gMain.task == TASK_GAME && gMain.substate == GAMEMAIN_UPDATE && !(gMessage.state & MESSAGE_ACTIVE);
+}
+
+/* A, B, X and Y (0-3) and the same four with L held (4-7); all but A and B are the port's soft slots,
+ * port_softslots.c. They follow A and B's rule: an item is on one button only, so putting it on a button moves it
+ * there, the button it left taking what this one had; putting it again on its own button changes nothing (nothing is
+ * unequipped that way). The same item is the same menu slot, as ForceEquipItem compares them (the lantern lit or not,
+ * each bottle). A soft slot keeps the lantern unlit. */
 void Port_EquipButton(u32 button, u32 itemId) {
-    extern unsigned char Port_SoftSlots_GetAssignment(int s);
-    extern void Port_SoftSlots_SetAssignment(int s, unsigned char id);
-    u32 items[4], before[4];
+    enum { BUTTONS = 8 };
+    u32 items[BUTTONS], before[BUTTONS];
     u32 i;
 
-    if (itemId - 1 >= 0x1f || button > 3) {
+    if (itemId - 1 >= 0x1f || button >= BUTTONS) {
         return;
     }
     /* A button taken by the turbo is not an item button: nothing is assigned
      * to it (its old assignment stays, inactive, until the turbo moves off). */
     const int turboButton = Port_Config_GetTurboButton();
-    if (Port_TurboButton_OwnsSoftSlot(turboButton, (int)button - 2)) {
+    if (Port_TurboButton_OwnsSoftSlot(turboButton, (int)(button & 3) - 2)) {
         return;
     }
     items[0] = gSave.stats.equipped[EQUIP_SLOT_A];
     items[1] = gSave.stats.equipped[EQUIP_SLOT_B];
-    items[2] = Port_SoftSlots_GetAssignment(0);
-    items[3] = Port_SoftSlots_GetAssignment(1);
-    for (i = 0; i < 4; i++) {
+    for (i = 2; i < BUTTONS; i++) {
+        items[i] = Port_SoftSlots_GetAssignment(Port_SoftSlots_OfButton((int)i));
+    }
+    for (i = 0; i < BUTTONS; i++) {
         before[i] = items[i];
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < BUTTONS; i++) {
         if (i != button && items[i] != 0 && items[i] < 0x80 &&
             gItemMetaData[items[i]].menuSlot == gItemMetaData[itemId].menuSlot) {
             /* An item moved away from the turbo's button does not swap the
              * other item back into it: the slot waits empty, so nothing is
              * ever added to a button that cannot fire. */
-            if (i >= 2 && Port_TurboButton_OwnsSoftSlot(turboButton, (int)i - 2)) {
+            if (Port_TurboButton_OwnsSoftSlot(turboButton, (int)(i & 3) - 2)) {
                 items[i] = 0;
             } else {
-                items[i] = items[button];
+                items[i] = before[button];
             }
         }
     }
     items[button] = itemId;
-    for (i = 2; i < 4; i++) {
+    for (i = 2; i < BUTTONS; i++) {
         if (items[i] == ITEM_LANTERN_ON) {
             items[i] = ITEM_LANTERN_OFF;
         }
     }
     gSave.stats.equipped[EQUIP_SLOT_A] = items[0];
     gSave.stats.equipped[EQUIP_SLOT_B] = items[1];
-    for (i = 2; i < 4; i++) {
+    for (i = 2; i < BUTTONS; i++) {
         if (items[i] != before[i]) {
-            Port_SoftSlots_SetAssignment((int)i - 2, (unsigned char)items[i]);
+            Port_SoftSlots_SetAssignment(Port_SoftSlots_OfButton((int)i), (unsigned char)items[i]);
         }
     }
     gHUD.unk_13 = 0x7f;
