@@ -577,12 +577,34 @@ CC_COLD static void CBrackets(const SSurf* s, int32_t x, int32_t y, int32_t w, i
     }
 }
 
+/* The game's recessed stone. Its art is one slot, stretched by repeating eight pixels of it, pits included; the face is
+ * drawn again, plain, with a few pits of its own in each slot, as in the pause menu. */
+CC_COLD static void CWell(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h) {
+    CArt(s, CC_ART_WELL, x, y, w, h);
+    if (w < 20 || h < 20) return;
+    uint32_t face = Port_SecondScreenTheme_Color(SSC_MENU_STONE_DARK);
+    if (sCc->artHi != 0) face = CRamp(face, sCc->artLo, sCc->artHi, 110, 232);
+    const uint32_t pit = MixColor(face, RGB(0, 0, 0), 48);
+    FillRect(s, x + 5, y + 7, x + w - 5, y + h - 7, face); /* inside the outline and its rounded corners */
+    FillRect(s, x + 7, y + 5, x + w - 7, y + h - 4, face);
+    uint32_t rnd = 0x9E3779B9u * (uint32_t)(y * 331 + x + 1);
+    CRand(&rnd);
+    const int32_t halfW = (w - 14) / 2, halfH = (h - 14) / 2;
+    const uint32_t bare = CRand(&rnd) % 6u; /* a quarter without a pit, or none */
+    for (uint32_t q = 0; q < 4; q++) {
+        const int32_t px = x + 7 + (int32_t)(q & 1u) * halfW + (int32_t)(CRand(&rnd) % (uint32_t)(halfW - 1));
+        const int32_t py = y + 7 + (int32_t)(q >> 1) * halfH + (int32_t)(CRand(&rnd) % (uint32_t)(halfH - 1));
+        const int32_t size = CRand(&rnd) % 3u ? 2 : 1;
+        if (q != bare) FillRect(s, px, py, px + size, py + size, pit);
+    }
+}
+
 /* An item slot: the game's recessed stone, a hollow in the board, or a plain cell. */
 CC_COLD static void CSlot(const SSurf* s, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t edge, int lit) {
     switch (sCc->skin) {
         case CC_SKIN_STONE:
             if (!Port_SecondScreenTheme_MenuReady()) break;
-            CArt(s, CC_ART_WELL, x, y, w, h);
+            CWell(s, x, y, w, h);
             if (lit) CBrackets(s, x, y, w, h, CC_ACCENT);
             return;
         case CC_SKIN_WINDOW:
