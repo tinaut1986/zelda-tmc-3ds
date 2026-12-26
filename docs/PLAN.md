@@ -1671,9 +1671,11 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
 - **2026-12-26** ZL and ZR are item buttons on the New 3DS (soft slots 2 and 3, buttons 8 and 9 of `Port_EquipButton`), set by
   touch or in the pause menu. `Port_ItemButtonCount` is 8 where they are not: on an Old 3DS, and with OPTIONS -> INTERFACE ->
   ZL / ZR on TABS (`zl_zr_tabs`, #63), where they change the bottom screen's tab; `Port_TidyButtons` hides their items then and
-  they come back with the option. The top screen's HUD does not show the two yet.
+  they come back with the option. The top screen's HUD does not show the two: too much there (owner).
 - **2026-12-26** The sidebar, from the top: hearts, L and R, ZL and ZR (rectangles, as on the console), the diamond. With L held or
   tapped the boots stand on R and SELECT with the ocarina comes out below, instead of a line for each combination (owner).
 - **2026-12-26** The Minish village's temple came out garbled during the border scroll to the side house's room (#64): the sets kept
   for zones (`port_zone_tiles.c`, #26) were off while scrolling. A scroll now keeps the variants of the cells of the room it leaves,
   and that room's sets until it ends; the way back takes the village's own. Seen on the New 3DS both ways, 60 fps.
+- **2026-12-26** An item repeated on two buttons is hidden in the pause menu too, on both screens (`Port_TidyButtonsPaused`): a
+  save state made there brought it back until play went on.

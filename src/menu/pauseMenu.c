@@ -56,6 +56,9 @@ void Subtask_PauseMenu(void) {
         SetBgmVolume(0x100);
         Subtask_Exit();
     } else {
+#ifdef TMC_3DS
+        Port_TidyButtonsPaused();
+#endif
         FlushSprites();
         pauseMenu_Variants[gPauseMenuOptions.unk11]();
         sub_080A5128();
