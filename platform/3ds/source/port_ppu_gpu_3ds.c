@@ -83,6 +83,12 @@ static bool sCanBuildAhead;
 volatile uint8_t gPpuGpu3DSSerialBuild;
 static PpuGpu3DSVertex* sVertices;
 static uint16_t* sIndices;
+/* After the static indices, one part per vertex buffer: the indices of the sprites drawn together (PlanObjGroups),
+ * for all the passes of a frame. 2048 tiles; a frame that needs more draws the rest one by one. */
+enum { OBJ_GROUP_INDICES = 2048 * 6 };
+static size_t sObjGroupCursor;
+/* Debug: poke 1 to draw every sprite batch on its own, as before (tmc-link.py poke gPpuGpu3DSObjGroupDisable 01). */
+volatile uint8_t gPpuGpu3DSObjGroupDisable;
 static PpuGpu3DSBatch* sBatches;
 static PpuGpu3DSCommandBuffer sCommands;
 static uint16_t* sParityReference;
@@ -426,7 +432,7 @@ bool PortPpuGpu3DS_Init(void) {
     sAtlasShadow = calloc(PPU_GPU3DS_ATLAS_PIXELS, sizeof(uint16_t));
     for (unsigned ring = 0; ring < PPU_GPU3DS_RING_COUNT; ++ring)
         sRingShadow[ring] = calloc((size_t)PPU_GPU3DS_RING_TEX_WIDTH * PPU_GPU3DS_RING_TEX_HEIGHT, sizeof(uint16_t));
-    sIndices = linearMemAlign(PPU_GPU3DS_MAX_INDICES * sizeof(*sIndices), 0x80);
+    sIndices = linearMemAlign((PPU_GPU3DS_MAX_INDICES + 2u * OBJ_GROUP_INDICES) * sizeof(*sIndices), 0x80);
     sBatches = malloc(PPU_GPU3DS_MAX_BATCHES * sizeof(*sBatches));
     sParityReference = malloc(PPU_GPU3DS_OUTPUT_WIDTH * PPU_GPU3DS_OUTPUT_HEIGHT *
                               sizeof(*sParityReference));
@@ -1413,6 +1419,109 @@ static void DrawZonesAfter(size_t index) {
     }
 }
 
+/* Every draw costs the CPU about 25 us on an Old 3DS, a sprite's batch is drawn three times (depth, colour, colour
+ * again) and once more per eye, and the festival's Hyrule Town has 80 to 150 of them: 51 fps, 26 in 3D. The opaque
+ * sprites between two background layers are one run: the depth pre-pass leaves the frontmost sprite at each pixel and
+ * the colour pass draws only that one, so their order in it does not matter, and those that draw the same way and move
+ * the same in this eye go in one draw, their indices copied together. sObjPlan says, for each batch, whether it is
+ * drawn as it is (0), by an earlier one's group (OBJ_GROUPED) or stands for group n - 1. */
+enum { OBJ_GROUPED = 0xffff, OBJ_RUN_GROUPS = 32, OBJ_GROUP_NONE = 0xffff };
+typedef struct ObjGroup {
+    PpuGpu3DSBatch batch;
+    int shift;
+    uint16_t first, last, members;
+} ObjGroup;
+static uint16_t sObjPlan[PPU_GPU3DS_MAX_BATCHES], sObjNext[PPU_GPU3DS_MAX_BATCHES];
+static ObjGroup sObjGroups[OBJ_RUN_GROUPS * 4];
+
+static int BatchShiftPx(const PpuGpu3DSBatch* batch) {
+    if (!sEyeShifting) return 0;
+    return batch->depth != 0 ? SpritePx(batch) : sEyeShiftPx[batch->layer][batch->priority & 3u];
+}
+
+static bool ObjGroupable(const PpuGpu3DSBatch* batch) {
+    return batch->loose && batch->layer == PPU_GPU3DS_OBJ && !batch->objWindow && !batch->semiTransparent &&
+           batch->effect != PPU_GPU3DS_EFFECT_ALPHA && (batch->color & PPU_GPU3DS_ALPHA_COMPLEMENT) == 0 &&
+           batch->indexCount != 0 && !IsPainterBatch(batch);
+}
+
+static bool ObjDrawsLike(const PpuGpu3DSBatch* a, const PpuGpu3DSBatch* b) {
+    return a->effect == b->effect && a->evy == b->evy && a->color == b->color && a->target2 == b->target2 &&
+           a->texture == b->texture && a->offsetX == b->offsetX && a->offsetY == b->offsetY;
+}
+
+/* The run's groups of two or more get their indices; the others stay as they were. */
+static size_t CloseObjRun(size_t groupBase, size_t groupCount) {
+    size_t kept = groupBase;
+    for (size_t g = groupBase; g < groupBase + groupCount; ++g) {
+        ObjGroup* group = &sObjGroups[g];
+        if (group->members < 2u || sObjGroupCursor + group->batch.indexCount > OBJ_GROUP_INDICES) continue;
+        const size_t start = PPU_GPU3DS_MAX_INDICES + sBuildBuffer * OBJ_GROUP_INDICES + sObjGroupCursor;
+        uint16_t* out = sIndices + start;
+        for (unsigned i = group->first; i != OBJ_GROUP_NONE; i = sObjNext[i]) {
+            const PpuGpu3DSBatch* batch = &sCommands.batches[i];
+            memcpy(out, sIndices + batch->firstIndex, batch->indexCount * sizeof(*out));
+            out += batch->indexCount;
+            sObjPlan[i] = OBJ_GROUPED;
+        }
+        group->batch.firstIndex = (uint32_t)start;
+        sObjGroupCursor += group->batch.indexCount;
+        sObjPlan[group->first] = (uint16_t)(kept + 1u);
+        if (kept != g) sObjGroups[kept] = *group;
+        ++kept;
+    }
+    return kept;
+}
+
+static void PlanObjGroups(OutputPass pass) {
+    memset(sObjPlan, 0, sizeof(sObjPlan[0]) * sCommands.batchCount);
+    /* The tint views colour each sprite by its own depth and priority. */
+    if (gPpuGpu3DSObjGroupDisable || sTintMode != 0) return;
+    const size_t cursorBefore = sObjGroupCursor;
+    size_t base = 0, count = 0;
+    for (size_t i = 1; i < sCommands.batchCount; ++i) {
+        const PpuGpu3DSBatch* batch = &sCommands.batches[i];
+        if (batch->objWindow || !PassDraws(pass, batch)) continue;
+        if (!ObjGroupable(batch)) {
+            base = CloseObjRun(base, count);
+            count = 0;
+            continue;
+        }
+        const int shift = BatchShiftPx(batch);
+        ObjGroup* group = NULL;
+        for (size_t g = base; g < base + count && !group; ++g)
+            if (sObjGroups[g].shift == shift && ObjDrawsLike(&sObjGroups[g].batch, batch)) group = &sObjGroups[g];
+        sObjNext[i] = OBJ_GROUP_NONE;
+        if (!group) {
+            if (count == OBJ_RUN_GROUPS || base + count == sizeof(sObjGroups) / sizeof(sObjGroups[0])) continue;
+            group = &sObjGroups[base + count++];
+            *group = (ObjGroup){ .batch = *batch, .shift = shift, .first = (uint16_t)i, .last = (uint16_t)i, .members = 1 };
+            continue;
+        }
+        PpuGpu3DSBatch* whole = &group->batch;
+        const unsigned end = (unsigned)whole->firstLine + whole->lineCount;
+        const unsigned batchEnd = (unsigned)batch->firstLine + batch->lineCount;
+        if (batch->firstLine < whole->firstLine) whole->firstLine = batch->firstLine;
+        whole->lineCount = (uint16_t)((batchEnd > end ? batchEnd : end) - whole->firstLine);
+        if (batch->scissorLeft < whole->scissorLeft) whole->scissorLeft = batch->scissorLeft;
+        if (batch->scissorRight > whole->scissorRight) whole->scissorRight = batch->scissorRight;
+        whole->indexCount += batch->indexCount;
+        sObjNext[group->last] = (uint16_t)i;
+        group->last = (uint16_t)i;
+        ++group->members;
+    }
+    CloseObjRun(base, count);
+    if (sObjGroupCursor != cursorBefore)
+        Platform3DS_CleanDataCache(sIndices + PPU_GPU3DS_MAX_INDICES + sBuildBuffer * OBJ_GROUP_INDICES + cursorBefore,
+                                   (sObjGroupCursor - cursorBefore) * sizeof(*sIndices));
+}
+
+/* The batch to draw for batch `i` (PlanObjGroups): itself, its group, or none (its group is drawn already). */
+static const PpuGpu3DSBatch* PlannedBatch(size_t i) {
+    const unsigned plan = sObjPlan[i];
+    return plan == 0u ? &sCommands.batches[i] : plan == OBJ_GROUPED ? NULL : &sObjGroups[plan - 1u].batch;
+}
+
 /* The prepared frame drawn on one output target, each layer moved by its eye's shift
  * (sEyeShiftNdc, none for a single picture); `pass` says which part of it (OutputPass). */
 static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
@@ -1471,6 +1580,7 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
      * uniformly blended (only the alpha half passing). Resetting the plane
      * with a draw costs one quad and depends on nothing. The layers in front
      * read the marks the base left (DrawEyesOverBase), so they keep them. */
+    PlanObjGroups(pass);
     if (!front) ClearStencilPlane();
     else {
         if (pass == PASS_FRONT_RIGHT) CopyLeftOutput();
@@ -1494,6 +1604,8 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
         const PpuGpu3DSBatch* batch = &sCommands.batches[i];
         if (batch->layer != PPU_GPU3DS_OBJ || batch->objWindow || !PassDraws(pass, batch)) continue;
         if (IsPainterBatch(batch)) continue; /* no depth: it is drawn in the order the list has them */
+        batch = PlannedBatch(i);
+        if (!batch) continue;
         ResetTev(batch);
         ResetBlend(batch);
         C3D_AlphaTest(true, GPU_GREATER, 0);
@@ -1505,6 +1617,8 @@ static bool DrawOutput(C3D_RenderTarget* target, OutputPass pass) {
     for (size_t i = 1; i < sCommands.batchCount; ++i) {
         const PpuGpu3DSBatch* batch = &sCommands.batches[i];
         if (batch->objWindow || !PassDraws(pass, batch)) continue;
+        batch = PlannedBatch(i);
+        if (!batch) continue;
         if (batch->layer == PPU_GPU3DS_BACKDROP) {
             ResetTev(batch);
             ResetBlend(batch);
@@ -1839,6 +1953,7 @@ bool PortPpuGpu3DS_DrawPrepared(void) {
     SetEyeShifts(stereo, STEREO3DS_LEFT);
     PrepareZoneDraws();
     bool drawn;
+    sObjGroupCursor = 0;
     const int refusal = !stereo ? SPLIT_OK : gPpuGpu3DSEyesWhole ? SPLIT_FORCED_WHOLE : EyesOverBaseRefusal();
     if (stereo) NoteEyesPath(refusal);
     if (stereo && refusal == SPLIT_OK) {
