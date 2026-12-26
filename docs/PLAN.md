@@ -1652,8 +1652,8 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   cells, buttons and tabs are of the theme's material too (worn stone, message window, planks: `CBox`), with marks that come from the
   cell's label so that they do not crawl while the page scrolls.
 - **2026-12-26** L layer: while L is held, L+A, L+B, L+X and L+Y are four more item buttons, shown on both screens and assigned by
-  touch or in the pause menu (`port_softslots`; the file grew from 4 to 8 slots, old ones still load). With nothing assigned L is just
-  the game's L; facing someone who can fuse kinstones L still starts the fusion. ZL/ZR combinations are not decided.
+  touch or in the pause menu (`port_softslots`; the file grew from 4 to 8 slots, old ones still load). With nothing assigned
+  it is an empty layer, not the plain buttons (owner, 2026-12-27); facing someone who can fuse kinstones L still starts the fusion. ZL/ZR combinations are not decided.
 - **2026-12-26** L says "Fuse" when someone in front can fuse kinstones (`port_fuse_label.c`); the original only shows the thought
   bubble. Lettered like the game's R labels, centred on the button on the bottom screen; the word in each language is the one that
   fits beside that language's longest R label likely to appear with it (FR Unir, DE Fusion, IT Unire).
@@ -1683,3 +1683,7 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   next instructions read both. The STATES tab drew its 54 cards on top of each other (always, with this build's code), their
   touch areas filled the list and the tabs stopped answering; a crash on the 2DS was the same. `tools/mul_gap.py`, in front of
   the assembler for the whole game (`platform/3ds/mul_gap.specs.in`), puts a `nop` there. The prebuilt libraries stay as they are.
+- **2026-12-27** Opening the STATES tab stopped the game while it read every state (3.3 s with 54 on a New 3DS). A thread reads
+  them now (`save_state_reader_3ds.c`): no frame is lost, the cards on the screen are there after about a second, the rest follow.
+- **2026-12-27** The item slots of the stone themes had a column of pits: their art is one slot of the game's, stretched by repeating
+  eight pixels. `CWell` draws the face again, plain, with a few pits placed at random in each slot, as in the pause menu.

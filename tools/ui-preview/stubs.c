@@ -263,6 +263,7 @@ bool SaveState_CanSave(void) { return true; }
 int SaveState_Count(void) { return 3; }
 bool SaveState_InfoAt(int i, SaveStateInfo* out) { if (i < 0 || i >= 3) return false; *out = sFakeStates[i]; return true; }
 bool SaveState_ReadThumb(uint32_t id, uint16_t* px) { (void)id; (void)px; return false; }
+bool SaveState_ReadInBackground(bool (*work)(void)) { while (work()) {} return true; }
 const char* SaveState_AreaName(unsigned a) { return a == 3 ? "HYRULE FIELD" : a == 0x22 ? "LINKS HOUSE" : NULL; }
 const char* FtpServer_Notice(void) { return NULL; }
 int FtpServer_Progress(unsigned long long* done, unsigned long long* total) { *done = *total = 0; return 0; }

@@ -28,9 +28,8 @@ extern "C" {
 #define PORT_SOFTSLOT_L_X 6
 #define PORT_SOFTSLOT_L_Y 7
 
-/* L is held in play and at least one of its combinations has an item this save
- * owns: the four buttons fire (and the HUD shows) the L layer's items, an empty
- * one nothing. With no combination assigned L is only the game's L. */
+/* L is held in play: the four buttons fire (and the HUD shows) the L layer's items,
+ * an empty one nothing, also when all four are empty. */
 bool Port_SoftSlots_LayerActive(void);
 /* src/itemUtils.c: the player is in play (no menu, no message), so L is a layer. */
 bool Port_SoftSlots_LayerAllowed(void);
