@@ -342,7 +342,7 @@ the newest; reachable over the game's FTP, `/luma/dumps/arm11/`). The format, as
 |---|---|
 | 0 | magic `0xDEADC0DE 0xDEADCAFE`, then `u16 major, minor` (3, 1) |
 | 12 | `u32` processor (11 = ARM11), `u32` the exception type, `u32` total size, `u32` register dump size (0x5c), `u32` code dump size (0x60), `u32` stack dump size, `u32` additional data size |
-| 40 | registers: r0 to r12, sp, lr, pc, cpsr, fpexc, fpinst, fpinst2, dfsr, ifsr, far (23 words) |
+| 40 | registers: r0 to r12, sp, lr, pc, cpsr, dfsr, ifsr, far, fpexc, fpinst, fpinst2 (23 words) |
 | 40 + 0x5c | the code around pc, then the stack from sp (`stack dump size` bytes), then the additional data (the process name) |
 
 Steps: (1) the SD log's header (`debug/tmc-log-last.txt`, then `tmc-log-NNNN.txt`) names the

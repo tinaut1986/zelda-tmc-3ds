@@ -1,0 +1,5 @@
+# GCC's own invoke_as with tools/mul_gap.py in front of the assembler (CMakeLists.txt fills it in).
+*invoke_as:
+%{!fwpa*:%{fcompare-debug=*|fdump-final-insns=*:%:compare-debug-dump-opt()} %{!S:-o %|.s |
+ @TMC_GAP_PYTHON@ @TMC_MUL_GAP_PY@ @TMC_AS@ %(asm_options) %m.s %A }  }
+
