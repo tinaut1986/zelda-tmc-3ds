@@ -19,7 +19,10 @@ change (what goes where: the table in `CLAUDE.md`).
 Only what no other place records. Bugs: the open GitHub issues. Tasks: the unticked
 boxes below. History: `git log` and the decisions log.
 
-**Release line:** `release/v0.5.2` (renamed from `release/v0.5.1` right after the `v0.5.1` tag; the old remote branch deleted). Published:
+**Release line:** `release/v0.5.3` (renamed from `release/v0.5.2` right after the `v0.5.2` tag; the old remote branch deleted). Published:
+**`v0.5.2`** (2026-12-27, **stable**, straight to stable at the owner's request: `release/v0.5.2` merged `--no-ff` into `main`,
+`cb034da`, and tagged there; the L layer, ZL/ZR and the shortcuts (#60, #63), round buttons and four themes, the web guide's marks,
+the states read in the background, the Minish temple (#64); `docs/release-notes/v0.5.2.md`),
 **`v0.5.1`** (2026-12-26, **stable**, straight to stable at the owner's request: `release/v0.5.1` merged `--no-ff` into `main`,
 `c80b805`, and tagged there; the festival town at 60 fps on an Old 3DS and its colours after the Minish village, Gleerok's flames,
 the element's triangle and the holes in WIDE, the heart container's order; `docs/release-notes/v0.5.1.md`),
