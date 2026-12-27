@@ -10,9 +10,11 @@
  * screenshot of the top screen.
  *
  * The list is open ended, newest first; the number shown is the position in
- * it, the id only names the file. Everything that touches the SD card or the
- * game is a job: any thread asks (the bottom screen, the PC link), the game's
- * main loop runs it between frames (SaveState_Service in AgbMain). */
+ * it, the id only names the file. Everything that writes to the SD card or
+ * touches the game is a job: any thread asks (the bottom screen, the PC link),
+ * the game's main loop runs it between frames (SaveState_Service in AgbMain).
+ * Reading the list is a job too, but a thread of its own does it
+ * (save_state_reader_3ds.c) while the game goes on: the list grows meanwhile. */
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -38,11 +40,11 @@ typedef struct SaveStateInfo {
     char build[24];  /* the version that saved it */
 } SaveStateInfo;
 
-/* Any thread. False when another job is still waiting or running. `id` is
- * ignored by SCAN and SAVE_NEW. */
+/* Any thread. False when another job is still waiting or running; one asked for
+ * while the list is being read waits for its end. `id` is ignored by SCAN and SAVE_NEW. */
 bool SaveState_Request(SaveStateJob job, uint32_t id);
 bool SaveState_Busy(void);
-/* The job waiting or running (NONE when idle), for a "saving..." notice. The job starts a few
+/* The job waiting or running (NONE when idle, SCAN while the list is read and nothing else waits), for a "saving..." notice. The job starts a few
  * frames after it is asked, so that a notice can be on the screen before the game stops. */
 SaveStateJob SaveState_PendingJob(void);
 /* Rises by one each time a job ends; with SaveState_LastResult a caller can
@@ -59,8 +61,19 @@ int SaveState_Count(void);
 bool SaveState_InfoAt(int index, SaveStateInfo* out);
 /* Reads a state's screenshot (SAVE_STATE_THUMB_W x H RGB565). Any thread. */
 bool SaveState_ReadThumb(uint32_t id, uint16_t* pixels);
+/* More for the reading thread: `work` reads one thing (a card's picture) and returns true, or
+ * false when there is nothing to read. It never runs while a job does. False: there is no such thread. */
+bool SaveState_ReadInBackground(bool (*work)(void));
 /* "HYRULE FIELD", or NULL for an unknown area. */
 const char* SaveState_AreaName(unsigned area);
 
 /* The game's main loop, between frames: runs the pending job. */
 void SaveState_Service(void);
+
+/* save_state_reader_3ds.c. Start and Shutdown: the main thread. */
+bool SaveStateReader_Start(void);
+void SaveStateReader_Wake(void);
+bool SaveStateReader_Stopping(void);
+void SaveStateReader_Shutdown(void);
+/* What the thread does each time it is woken: all there is to read. */
+void SaveState_ReaderWork(void);

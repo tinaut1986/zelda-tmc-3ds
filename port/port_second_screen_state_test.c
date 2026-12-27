@@ -25,6 +25,9 @@ static unsigned mapOwned;
 u32 GetInventoryValue(u32 item) { return item == ITEM_MAP ? mapOwned : item == ITEM_BOOMERANG; }
 void ForceEquipItem(u32 item, u32 slot) { gSave.stats.equipped[slot] = item; }
 bool Port_Config_GetHideTopHud(void) { return false; }
+unsigned char Port_SoftSlots_GetAssignment(int slot) { (void)slot; return 0; }
+bool Port_Config_SoftLayerHeld(void) { return false; }
+bool Port_FuseAvailable(void) { return false; }
 u32 sub_080A6F40(void) { return 0xffff; }
 RoomTransition gRoomTransition;
 const OverworldLocation gOverworldLocations[] = {{0xFF,0xFF,0xFF,0xFF,99,0}};

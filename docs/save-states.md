@@ -5,6 +5,7 @@ PLAN P1.8 and P1.8b. In every build: the STATES tab on the bottom screen, and `S
 (`tools/tmc-link/tmc-link.py savestate`, `loadstate N`, `states`).
 
 Code: `platform/3ds/source/save_state_3ds.c` (files and jobs, the two formats),
+`save_state_reader_3ds.c` (the thread that reads the list and the pictures),
 `state_symbols_3ds.c` (the names of the game's globals and functions),
 `state_pointers_3ds.c` (which words are pointers), `state_blob_3ds.c` (the reserved table),
 `tools/gen_state_symbols.py` (fills it after the link), `tools/state-census/census.py` (checks
@@ -17,6 +18,10 @@ a state for pointers nobody covers), the STATES tab in `bottom_compact_3ds.inc`.
 number shown is the position in it (so it changes when a state is saved or deleted), the
 id only names the file. A save is written beside the old file and swapped in, so a failed
 one leaves the old state alone.
+
+The list is read the first time the tab opens, on a thread of its own, newest ids first and
+the pictures on the screen in between: the game and the tabs go on meanwhile. A save, load or
+delete asked for before it ends waits for it, and the thread stays off the card while one runs.
 
 A state is a header (where, when, health, rupees, the build that saved it) and the game's
 globals: everything the game keeps, including the emulated GBA memory (`gEwram`, `gVram`...),

@@ -712,6 +712,7 @@ void VBlankIntrWait(void) {
         u16 keyinput = Platform3DS_ReadKeyInput();
         Port_SoftSlots_Update();
         if (Port_SoftSlots_IsBHeld() && !Port_SoftSlots_IsPauseActive()) keyinput &= ~B_BUTTON;
+        keyinput = Port_SoftSlots_MaskKeys(keyinput);
         Port_SoftSlots_TickPause();
         gba_write16(REG_ADDR_KEYINPUT, keyinput);
     }

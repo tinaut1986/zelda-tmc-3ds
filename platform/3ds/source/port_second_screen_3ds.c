@@ -45,6 +45,8 @@ static void ResetIdleOnlyState(void) {
     sUi.mapLive = 0;
     sMapCameraMoving = 0;
     sUi.armedRing = 0;
+    sUi.softLayerPinned = 0;
+    sUi.softLayerShown = 0;
     sUi.floorPreview = SS_NO_FLOOR;
     sUi.playerFloorDisp = SS_NO_FLOOR;
     sUi.regionState = SS_REGION_OFF;
@@ -171,6 +173,14 @@ void Port_SecondScreen_3DS_OnTap(int x, int y, int longPress) {
     sPendingTap.ticksLeft = 0;
     Port_SecondScreen_OnTap(x, y, longPress);
     RequestTouchRefresh();
+}
+
+/* ZL and ZR, when OPTIONS gives them to the tabs. */
+extern void Port_SecondScreen_TabStepAt(int step, int* x, int* y); /* bottom_compact_3ds.inc */
+void Port_SecondScreen_3DS_StepTab(int step) {
+    int x, y;
+    Port_SecondScreen_TabStepAt(step, &x, &y);
+    Port_SecondScreen_3DS_OnTap(x, y, 0);
 }
 
 extern void Port_SecondScreen_ServiceColourSave(void); /* port_second_screen.c */
@@ -312,7 +322,9 @@ int Port_SecondScreen_3DS_HudChanged(const SecondScreenSnapshot* previous, const
            previous->dungeonKeys != current->dungeonKeys || previous->topHudHidden != current->topHudHidden ||
            previous->chargeAction != current->chargeAction ||
            (current->chargeAction != 0 && previous->chargeTimer != current->chargeTimer) ||
-           previous->equippedA != current->equippedA || previous->equippedB != current->equippedB;
+           previous->equippedA != current->equippedA || previous->equippedB != current->equippedB ||
+           previous->softLayerHeld != current->softLayerHeld || previous->canFuse != current->canFuse ||
+           memcmp(previous->softItems, current->softItems, sizeof(current->softItems)) != 0;
 }
 
 int Port_SecondScreen_3DS_SnapshotChangeNeedsRefresh(const SecondScreenSnapshot* previous,

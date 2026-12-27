@@ -2526,6 +2526,16 @@ target("second_screen_state_test")
               "port/port_text_i18n.c")
 target_end()
 
+-- The 3DS's L layer of item buttons: which slot fires, and the assignments' file.
+target("softslots_test")
+    set_kind("binary")
+    set_languages("c11")
+    set_targetdir("build/pc")
+    add_includedirs("port")
+    add_defines("TMC_3DS")
+    add_files("port/port_softslots.c", "port/port_softslots_test.c")
+target_end()
+
 -- Port UI translations: table shape, UTF-8 to game charcode, accent fallback.
 target("text_i18n_test")
     set_kind("binary")

@@ -20,7 +20,48 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#ifdef TMC_3DS
+/* After X, Y, ZL and ZR, the L layer: L held with A, B, X or Y. */
+#define PORT_SOFTSLOT_COUNT 8
+#define PORT_SOFTSLOT_L_A 4
+#define PORT_SOFTSLOT_L_B 5
+#define PORT_SOFTSLOT_L_X 6
+#define PORT_SOFTSLOT_L_Y 7
+
+/* L is held in play: the four buttons fire (and the HUD shows) the L layer's items,
+ * an empty one nothing, also when all four are empty. */
+bool Port_SoftSlots_LayerActive(void);
+/* src/itemUtils.c: the player is in play (no menu, no message), so L is a layer. */
+bool Port_SoftSlots_LayerAllowed(void);
+/* Two more, with nothing to assign and nothing in the file: L + R runs with the Pegasus Boots and L + SELECT plays the
+ * ocarina, whenever the save has them. Those two items go on no other button (Port_EquipButton). */
+#define PORT_SOFTSLOT_L_R 8
+#define PORT_SOFTSLOT_L_SELECT 9
+/* The fixed combination an item is on, or -1. */
+int Port_SoftSlots_FixedSlotOf(uint8_t itemId);
+/* Every save file shares the soft slots, while A and B are each save's own: a slot whose item this save has elsewhere is
+ * hidden (it reads as empty) and keeps it for the others, until something is put on the slot. */
+uint8_t Port_SoftSlots_GetStored(int slot);
+bool Port_SoftSlots_IsHidden(int slot);
+void Port_SoftSlots_SetHidden(unsigned mask); /* bit n: slot n */
+/* KEYINPUT (0 = pressed) without the R or SELECT that is firing one of them: no roll, no word from Ezlo. */
+uint16_t Port_SoftSlots_MaskKeys(uint16_t keyinput);
+/* The buttons that take an item: A, B, X, Y, the four with L, and ZL and ZR, which only a New 3DS has, unless OPTIONS
+ * has them change the bottom screen's tab. */
+#define PORT_ITEM_BUTTONS 10
+#define PORT_ITEM_BUTTON_ZL 8
+extern bool Platform3DS_IsNew3DS(void);
+extern bool Port_Config_GetZTabs(void);
+static inline int Port_ItemButtonCount(void) {
+    return Platform3DS_IsNew3DS() && !Port_Config_GetZTabs() ? PORT_ITEM_BUTTONS : PORT_ITEM_BUTTON_ZL;
+}
+/* The soft slot of one of them: A and B (0, 1) have none (-1). */
+static inline int Port_SoftSlots_OfButton(int button) {
+    return button < 2 ? -1 : button < 4 ? button - 2 : button < PORT_ITEM_BUTTON_ZL ? button : button - 6;
+}
+#else
 #define PORT_SOFTSLOT_COUNT 4
+#endif
 
 void Port_SoftSlots_Init(void);
 

@@ -112,6 +112,7 @@ AccessControlInfo:
     - gsp::Gpu
     - hid:USER
     - ptm:u
+    - mcu::HWC # the battery in percent (MCUHWC_GetBatteryLevel)
 
 SystemControlInfo:
   SaveDataSize: 0KB
@@ -128,3 +129,4 @@ SystemControlInfo:
     hid: 0x0004013000001d02
     http: 0x0004013000002902
     ptm: 0x0004013000002202
+    mcu: 0x0004013000001f02

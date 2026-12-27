@@ -114,7 +114,7 @@ set(TMC_PORT_SOURCES
     port/data_const_stubs.c port/flag_remap_generated.c port/port_rom_tables.c
     port/port_linked_stubs.c port/port_figurines.c port/port_draw.c port/port_zone_tiles.c port/port_neighbour_rooms.c
     port/port_3ds_full_view_policy.c
-    port/port_gba_mem.c port/port_hdma.c port/port_save.c port/port_softslots.c
+    port/port_gba_mem.c port/port_hdma.c port/port_save.c port/port_softslots.c port/port_fuse_label.c
     port/port_dump_state.c
     port/port_second_screen_state.c port/port_text_i18n.c
     port/port_second_screen_render.c port/port_second_screen_color.c port/port_color_grade.c port/port_second_screen_worldmap.c
@@ -139,7 +139,22 @@ add_library(rcheevos STATIC ${RCHEEVOS_SOURCES} "${TMC_ROOT}/third_party/rcheevo
 target_include_directories(rcheevos
     PUBLIC "${TMC_ROOT}/third_party/rcheevos/include" "${TMC_ROOT}/third_party/rcheevos/src/rhash"
     PRIVATE "${TMC_ROOT}/third_party/rcheevos/src")
-target_compile_options(rcheevos PRIVATE -Os -ffunction-sections -fdata-sections -w)
+# py: the Windows launcher, the only Python devkitPro's MSYS2 shell finds (C:\Windows is on its PATH).
+find_program(TMC_PYTHON NAMES python3 python py REQUIRED)
+# The console can lose the result of a mul that a vmov or an ldr follows at once: tools/mul_gap.py
+# puts a nop between them (it has the measurements). The link needs it too, for LTO.
+get_filename_component(TMC_MUL_GAP_PY "${TMC_ROOT}/tools/mul_gap.py" ABSOLUTE)
+execute_process(COMMAND "${CMAKE_C_COMPILER}" -print-prog-name=as OUTPUT_VARIABLE TMC_AS OUTPUT_STRIP_TRAILING_WHITESPACE)
+set(TMC_GAP_PYTHON "${TMC_PYTHON}")
+foreach(path TMC_GAP_PYTHON TMC_MUL_GAP_PY TMC_AS)
+    if(CMAKE_HOST_SYSTEM_NAME MATCHES "MSYS|CYGWIN")  # A Windows program reads the specs file.
+        execute_process(COMMAND cygpath -m "${${path}}" OUTPUT_VARIABLE ${path} OUTPUT_STRIP_TRAILING_WHITESPACE)
+    endif()
+    string(REPLACE " " "\\ " ${path} "${${path}}")
+endforeach()
+configure_file("${CMAKE_CURRENT_LIST_DIR}/mul_gap.specs.in" "${CMAKE_CURRENT_BINARY_DIR}/mul_gap.specs" @ONLY NEWLINE_STYLE UNIX)
+set(TMC_MUL_GAP "-specs=${CMAKE_CURRENT_BINARY_DIR}/mul_gap.specs")
+target_compile_options(rcheevos PRIVATE "${TMC_MUL_GAP}" -Os -ffunction-sections -fdata-sections -w)
 
 ctr_add_shader_library(ppu_gpu_3ds_shader source/ppu_gpu_3ds.v.pica)
 dkp_add_embedded_binary_library(ppu_gpu_3ds_shader_bin ppu_gpu_3ds_shader)
@@ -180,6 +195,7 @@ add_executable(tmc-3ds
     source/web_guide_rom_3ds.c
     source/debug_link_3ds.c
     source/save_state_3ds.c
+    source/save_state_reader_3ds.c
     source/retro_ach.c
     source/retro_ach_map_3ds.c
     source/state_symbols_3ds.c
@@ -220,6 +236,7 @@ set_target_properties(tmc-3ds PROPERTIES
 )
 target_compile_options(tmc-3ds PRIVATE
     -include region.h
+    "$<$<COMPILE_LANGUAGE:C,CXX>:${TMC_MUL_GAP}>"
     -O3 -fomit-frame-pointer -ffunction-sections -fdata-sections
     -fno-strict-aliasing -fwrapv -fno-strict-overflow -w
     -Wno-unused-parameter -Wno-missing-field-initializers
@@ -255,16 +272,14 @@ set_source_files_properties(
     ${AGBPLAY_SOURCES}
     PROPERTIES COMPILE_OPTIONS "-flto;-fno-semantic-interposition;-ffast-math"
 )
-target_link_options(tmc-3ds PRIVATE -O3 -flto -Wl,--gc-sections
+target_link_options(tmc-3ds PRIVATE -O3 -flto "${TMC_MUL_GAP}" -Wl,--gc-sections
     # -specs=3dsx.specs links with `-T 3dsx.ld%s`; -B makes that find our copy,
     # which lays the game out at fixed addresses for save states (see the file).
     "-B${CMAKE_CURRENT_LIST_DIR}" "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/tmc-3ds.map")
-set_property(TARGET tmc-3ds APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/3dsx.ld")
+set_property(TARGET tmc-3ds APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/3dsx.ld" "${TMC_ROOT}/tools/mul_gap.py")
 # The names of the game's globals and functions go into the ELF after the link
 # (save states that survive a rebuild, tools/gen_state_symbols.py); the 3DSX
 # and the CIA are made from the patched ELF.
-# py: the Windows launcher, the only Python devkitPro's MSYS2 shell finds (C:\Windows is on its PATH).
-find_program(TMC_PYTHON NAMES python3 python py REQUIRED)
 add_custom_command(TARGET tmc-3ds POST_BUILD
     COMMAND "${TMC_PYTHON}" "${TMC_ROOT}/tools/gen_state_symbols.py" "$<TARGET_FILE:tmc-3ds>"
     COMMENT "Patching the save state symbol table into the ELF")
@@ -325,7 +340,7 @@ ctr_generate_smdh(
     OUTPUT "${TMC_SMDH}"
     NAME "Minish Cap 3DS v${TMC_3DS_VERSION_LABEL}"
     DESCRIPTION "Native Nintendo 3DS port"
-    AUTHOR "tinaut1986 / Esteban PDN / Project Picori"
+    AUTHOR "Tinaut1986 (based on Esteban PDN / Project Picori)"
     ICON "${CMAKE_CURRENT_LIST_DIR}/assets/icon-48.png"
 )
 

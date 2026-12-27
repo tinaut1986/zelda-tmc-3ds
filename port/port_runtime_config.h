@@ -408,6 +408,11 @@ void Port_Config_CloseGamepads(void);
 bool Port_Config_InputEdgePressed(PortInput input);
 /* Soft-slot input poll, indexed 0..3 (X, Y, L2, R2). */
 bool Port_Config_SoftSlotPressed(int slot);
+#ifdef TMC_3DS
+/* There, 4..7 are A, B, X and Y themselves (port_softslots.h's L layer), and
+ * this is the L that chooses it. */
+bool Port_Config_SoftLayerHeld(void);
+#endif
 
 /* OPTIONS -> GAME -> TURBO BUTTON (port_turbo_button.h): 0 OFF, 1 X, 2 Y.
  * Holding the chosen button fast-forwards at Port_Config_GetTurboMultiplier();
@@ -423,6 +428,11 @@ void Port_Config_CycleTurboButton(void);
 int Port_Config_GetTurboMode(void);
 void Port_Config_SetTurboMode(int mode);
 void Port_Config_CycleTurboMode(void);
+
+/* 3DS only: OPTIONS -> INTERFACE -> ZL / ZR (zl_zr_tabs), on a New 3DS: false (default) they use items, true they change
+ * the bottom screen's tab. */
+bool Port_Config_GetZTabs(void);
+void Port_Config_SetZTabs(bool on);
 
 /* Raw left-analog-stick reading from the first attached gamepad, in
  * the range [-1, 1] per axis (positive Y = downward on screen, matching

@@ -19,8 +19,10 @@ change (what goes where: the table in `CLAUDE.md`).
 Only what no other place records. Bugs: the open GitHub issues. Tasks: the unticked
 boxes below. History: `git log` and the decisions log.
 
-**Release line:** `release/v0.5.1` (renamed from `release/v0.5.0` right after the `v0.5.0` tag; that one was `release/v0.4.13` until the
-owner asked for the minor bump; the old remote branch deleted). Published:
+**Release line:** `release/v0.5.2` (renamed from `release/v0.5.1` right after the `v0.5.1` tag; the old remote branch deleted). Published:
+**`v0.5.1`** (2026-12-26, **stable**, straight to stable at the owner's request: `release/v0.5.1` merged `--no-ff` into `main`,
+`c80b805`, and tagged there; the festival town at 60 fps on an Old 3DS and its colours after the Minish village, Gleerok's flames,
+the element's triangle and the holes in WIDE, the heart container's order; `docs/release-notes/v0.5.1.md`),
 **`v0.5.0`** (2026-12-25, **stable**, straight to stable at the owner's request: `release/v0.5.0` merged `--no-ff` into `main`
 and tagged there; the web guide (P2.11), with the map, the dungeons and interiors from inside and six languages;
 `docs/release-notes/v0.5.0.md`),
@@ -73,6 +75,7 @@ Link's house; P4.9 stays open for the rest). Their history is in `git log` and t
 
 | Branch | State |
 |---|---|
+| `feat/web-guide-marks-and-trees` _(merged into release/v0.5.2 2026-12-27, at the owner's request, after a check on the 2DS)_ | P2.11: the web guide's map shows what the console's marks (the next goals with the elements' emblems, the wind crests and what the fusions opened) and the sparkling trees, each a kind that can be hidden (docs/web-guide.md, "What the game's map marks"). |
 | `perf/town-sprite-batches` _(merged into release/v0.5.1 2026-12-26, at the owner's request after measuring on the 2DS and the New 3DS)_ | Two things found in the festival's Hyrule Town. Sprites that draw the same way share one draw: Old 2DS 52 -> 60 fps in 2D, 31 -> 50 with FORCE 3D (Minish Woods 51 -> 59). And the town no longer takes the Minish village's palettes when entered after it (magenta carpets, since v0.3.0). |
 | `fix/web-guide-hiding-trees` _(merged into release/v0.5.1 2026-12-25, at the owner's request with the build on the New 3DS)_ | P2.11: the five overworld trees that hide a Minish hole are objects, so the web guide showed the brown filler below them. It draws the tree, or the stump once the save says it is gone (`/gfx/tree`, `trees` in the places files). Still to see: a tree turning into a stump when it is opened in play. |
 | `fix/heart-container-order` _(merged into release/v0.5.1 2026-12-25, at the owner's request after a look on the New 3DS)_ | A boss's heart container no longer covers a Link standing in front of it. **Not in the original**, which does the same (checked with the EU ROM in mGBA): collision layer 3 is OBJ priority 1, a Link on the lower floor 2. Within 24x32 pixels of him it takes his priority and is sorted by y (`HeartContainer_SortWithPlayer`). Seen on the New 3DS (Cave of Flames, picked up too) and in Azahar (Deepwood Shrine, Temple of Droplets, Palace of Winds). |
@@ -1645,3 +1648,43 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   draw, through a tail of the index buffer. Copying the vertices with each sprite's eye shift added, so that different depths
   shared a draw too, gained nothing (3D stayed at 50 fps) and was dropped; the rest of the 3D frame has no single large cost.
   GPU CHECK differs whenever the console shows 3D: the reference has no eye shift. Compare with the slider down.
+- **2026-12-26** Bottom screen: A, B, X and Y are round, in the game's own button style, their letter on the rim in its colour. Four
+  themes made from the game (PAUSE, PAUSE NIGHT, DIALOGUE, MINISH) join the four palettes, owner's choice to keep all of them; their
+  cells, buttons and tabs are of the theme's material too (worn stone, message window, planks: `CBox`), with marks that come from the
+  cell's label so that they do not crawl while the page scrolls.
+- **2026-12-26** L layer: while L is held, L+A, L+B, L+X and L+Y are four more item buttons, shown on both screens and assigned by
+  touch or in the pause menu (`port_softslots`; the file grew from 4 to 8 slots, old ones still load). With nothing assigned
+  it is an empty layer, not the plain buttons (owner, 2026-12-27); facing someone who can fuse kinstones L still starts the fusion. ZL/ZR combinations are not decided.
+- **2026-12-26** L says "Fuse" when someone in front can fuse kinstones (`port_fuse_label.c`); the original only shows the thought
+  bubble. Lettered like the game's R labels, centred on the button on the bottom screen; the word in each language is the one that
+  fits beside that language's longest R label likely to appear with it (FR Unir, DE Fusion, IT Unire).
+- **2026-12-26** Battery icon: the real charge in percent inside it (`mcu::HWC`, as in the owner's Mania and CTR-3D ports), read by a
+  thread of its own. While charging the shell is lit, steadily, and one small bolt jumps out about every 2 s; the owner turned down a
+  livelier version. The bolt repaints the battery alone over a copy of the shown picture (`Port_SecondScreen_3DS_PaintBattery`).
+- **2026-12-26** The owner's name and the repository are on the bottom screen at the title and the file select, and at the end of
+  OPTIONS: copies of the game are passed on without saying where they come from.
+- **2026-12-26** L + R runs with the Pegasus Boots and L + SELECT plays the ocarina (#60), always: two fixed soft slots
+  (`PORT_SOFTSLOT_L_R`, `PORT_SOFTSLOT_L_SELECT`), so neither item goes on any other button and `Port_TidyButtons` takes them off
+  A and B in older saves. The dash is with the sword out if a sword is on any button. The Blade Brothers' dash lesson presses A, so it
+  puts the boots straight into the save's A until it ends. The soft slots are shared by every save file: a slot whose item the
+  loaded save has on A or B is hidden, not emptied.
+- **2026-12-26** The charging battery's bolt gives way to fireflies (`CFireflies`), four or five at a time: nearer to Zelda.
+- **2026-12-26** ZL and ZR are item buttons on the New 3DS (soft slots 2 and 3, buttons 8 and 9 of `Port_EquipButton`), set by
+  touch or in the pause menu. `Port_ItemButtonCount` is 8 where they are not: on an Old 3DS, and with OPTIONS -> INTERFACE ->
+  ZL / ZR on TABS (`zl_zr_tabs`, #63), where they change the bottom screen's tab; `Port_TidyButtons` hides their items then and
+  they come back with the option. The top screen's HUD does not show the two: too much there (owner).
+- **2026-12-26** The sidebar, from the top: hearts, L and R, ZL and ZR (rectangles, as on the console), the diamond. With L held or
+  tapped the boots stand on R and SELECT with the ocarina comes out below, instead of a line for each combination (owner).
+- **2026-12-26** The Minish village's temple came out garbled during the border scroll to the side house's room (#64): the sets kept
+  for zones (`port_zone_tiles.c`, #26) were off while scrolling. A scroll now keeps the variants of the cells of the room it leaves,
+  and that room's sets until it ends; the way back takes the village's own. Seen on the New 3DS both ways, 60 fps.
+- **2026-12-26** An item repeated on two buttons is hidden in the pause menu too, on both screens (`Port_TidyButtonsPaused`): a
+  save state made there brought it back until play went on.
+- **2026-12-26** The console can lose the result of a `mul` when a `vmov` to a core register or an `ldr` follows at once and the
+  next instructions read both. The STATES tab drew its 54 cards on top of each other (always, with this build's code), their
+  touch areas filled the list and the tabs stopped answering; a crash on the 2DS was the same. `tools/mul_gap.py`, in front of
+  the assembler for the whole game (`platform/3ds/mul_gap.specs.in`), puts a `nop` there. The prebuilt libraries stay as they are.
+- **2026-12-27** Opening the STATES tab stopped the game while it read every state (3.3 s with 54 on a New 3DS). A thread reads
+  them now (`save_state_reader_3ds.c`): no frame is lost, the cards on the screen are there after about a second, the rest follow.
+- **2026-12-27** The item slots of the stone themes had a column of pits: their art is one slot of the game's, stretched by repeating
+  eight pixels. `CWell` draws the face again, plain, with a few pits placed at random in each slot, as in the pause menu.

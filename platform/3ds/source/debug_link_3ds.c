@@ -197,6 +197,7 @@ static bool RunStateJob(SaveStateJob job, uint32_t id, char* reply, unsigned cap
 /* SAVESTATE [N]: a new state, or over number N. LOADSTATE [N] and DELSTATE N:
  * N counts from 1, newest first (default 1). STATES: the list. */
 static void StateCommand(const char* verb, const char* args, char* reply, unsigned cap) {
+    while (SaveState_PendingJob() == SAVE_STATE_JOB_SCAN) svcSleepThread(20000000); /* the numbers change while the list is read */
     if (!SaveState_Count() && !RunStateJob(SAVE_STATE_JOB_SCAN, 0, reply, cap)) return;
     const long n = strtol(args, NULL, 10);
     SaveStateInfo info;

@@ -73,6 +73,7 @@ static _Atomic unsigned sTurboMultiplier = 5;
 /* OPTIONS -> GAME -> TURBO BUTTON: 0 OFF, 1 X, 2 Y (port_turbo_button.h). The
  * platform reads it every input poll; the button it owns is not a soft slot. */
 static _Atomic int sTurboButton;
+static _Atomic bool sZTabs; /* OPTIONS -> INTERFACE -> ZL / ZR: they change the tab */
 static _Atomic int sTurboMode; /* OPTIONS -> GAME -> TURBO MODE: 0 HOLD, 1 TOGGLE */
 static bool sConfigLoaded;
 static char sConfigPath[256] = "tmc3ds.ini";
@@ -238,6 +239,7 @@ static size_t FormatConfig(char* out, size_t cap) {
     APPEND("turbo_multiplier=%u\n", sTurboMultiplier);
     APPEND("turbo_button=%d\n", (int)sTurboButton);
     APPEND("turbo_mode=%d\n", (int)sTurboMode);
+    APPEND("zl_zr_tabs=%u\n", sZTabs ? 1u : 0u);
 
     /* Round-trip the performance/research switches. SaveConfig parses these
      * but used to omit them, so any Settings change -- or any exit that saves
@@ -511,6 +513,7 @@ void Port_Config_Load(const char* path) {
             else if (strcmp(key, "panel_backdrop") == 0) sBackdrop = (int)strtol(value, NULL, 10);
             else if (strcmp(key, "turbo_multiplier") == 0) sTurboMultiplier = (unsigned)strtoul(value, NULL, 10);
             else if (strcmp(key, "turbo_button") == 0) sTurboButton = Port_TurboButton_Clamp((int)strtol(value, NULL, 10));
+            else if (strcmp(key, "zl_zr_tabs") == 0) sZTabs = ParseBool(value);
             else if (strcmp(key, "turbo_mode") == 0) sTurboMode = Port_TurboMode_Clamp((int)strtol(value, NULL, 10));
 #if TMC3DS_DEBUG_TOOLS
             else if (strcmp(key, "debug_log") == 0) sDebugLogOn = ParseBool(value);
@@ -935,10 +938,15 @@ bool Port_Config_InputEdgePressed(PortInput input) {
 bool Port_Config_SoftSlotPressed(int slot) {
     /* The turbo button is not an item button: holding it fast-forwards and it
      * assigns nothing in the pause menu (port_turbo_button.h). */
-    if (Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), slot)) return false;
+    if (Port_TurboButton_OwnsSoftSlot(Port_Config_GetTurboButton(), slot >= 6 ? slot - 6 : slot)) return false;
     const u32 held = (u32)Platform3DS_KeysHeld();
-    static const u32 masks[4] = { 1u << 10, 1u << 11, 1u << 14, 1u << 15 };
-    return slot >= 0 && slot < 4 && (held & masks[slot]) != 0;
+    /* X, Y, ZL, ZR; then A, B, X and Y for the L layer, R and SELECT for the two fixed ones (port_softslots.c). */
+    static const u32 masks[10] = { 1u << 10, 1u << 11, 1u << 14, 1u << 15, 1u << 0,
+                                   1u << 1,  1u << 10, 1u << 11, 1u << 8,  1u << 2 };
+    return slot >= 0 && slot < 10 && (held & masks[slot]) != 0;
+}
+bool Port_Config_SoftLayerHeld(void) {
+    return ((u32)Platform3DS_KeysHeld() & (1u << 9)) != 0; /* KEY_L */
 }
 bool Port_Config_GetLeftStick(float* outX, float* outY) {
     float x = 0.0f;
@@ -985,6 +993,8 @@ void Port_Config_SetTurboMode(int mode) {
     sTurboMode = Port_TurboMode_Clamp(mode);
     SaveConfig();
 }
+bool Port_Config_GetZTabs(void) { return sZTabs; }
+void Port_Config_SetZTabs(bool on) { sZTabs = on; SaveConfig(); }
 void Port_Config_CycleTurboMode(void) { Port_Config_SetTurboMode(Port_TurboMode_Cycle(sTurboMode)); }
 
 int Port_Config_Get3DSAspectRatio(void) { return (int)sAspectRatio; }
