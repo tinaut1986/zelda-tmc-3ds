@@ -184,6 +184,11 @@ static void BuildState(Json* j, const SecondScreenSnapshot* s) {
     PutHex(j, s->inventory, sizeof(s->inventory));
     Put(j, ",\"flags\":"); /* the save's flags: which chests and items are already taken */
     PutHex(j, s->saveFlags, sizeof(s->saveFlags));
+    /* Which of /marks show: the story's, the crests seen, the fusions made and those with nothing left to get. */
+    Put(j, ",\"hints\":%u,\"crests\":%lu,\"fusions\":", s->mapHints, (unsigned long)(s->windcrests >> 24));
+    PutHex(j, s->fusedKinstones, sizeof(s->fusedKinstones));
+    Put(j, ",\"fusionsDone\":");
+    PutHex(j, s->fusionUnmarked, sizeof(s->fusionUnmarked));
     /* The rooms of this area Link has been in: number and rectangle, in area pixels. */
     Put(j, ",\"rooms\":[");
     bool first = true;
@@ -345,6 +350,23 @@ static bool AnswerGraphics(WgClient* c, const char* path) {
     return true;
 }
 
+/* /marks: [kind, index, icon, x, y] of each. */
+static void AnswerMarks(WgClient* c) {
+    static WebGuideMark marks[WEB_GUIDE_MARKS_MAX];
+    static char text[WG_OUT_SIZE - 512]; /* it goes out in one piece, after the head */
+    Json j = { text, 0, sizeof(text), false };
+    const unsigned count = WebGuideRom_Marks(marks);
+    Put(&j, "[");
+    for (unsigned i = 0; i < count; ++i) {
+        const WebGuideMark* m = &marks[i];
+        Put(&j, "%s[%u,%u,%u,%u,%u]", i ? "," : "", m->kind, m->index,
+            m->sprite ? WEB_GUIDE_MARKS + m->sprite - WEB_GUIDE_MARK_FIRST : 0u, m->x, m->y);
+    }
+    Put(&j, "]");
+    if (count == 0 || j.full) AnswerText(c, "500 Internal Server Error", "No marks.\n");
+    else AnswerCached(c, "200 OK", "application/json", kKeep, (long)j.n, text);
+}
+
 static void Route(WgClient* c) {
     char path[64];
     if (strncmp(c->in, "GET ", 4) != 0) {
@@ -359,6 +381,8 @@ static void Route(WgClient* c) {
         char name[24];
         snprintf(name, sizeof(name), "places-%s.json", WebGuideRom_Region());
         AnswerFile(c, name, "application/json");
+    } else if (!strcmp(path, "/marks")) {
+        AnswerMarks(c);
     } else if (!strcmp(path, "/icons")) {
         AnswerCached(c, "200 OK", "application/octet-stream", kKeep, (long)WEB_GUIDE_ICONS * WG_ICON_BYTES, NULL);
         c->icon = 0;

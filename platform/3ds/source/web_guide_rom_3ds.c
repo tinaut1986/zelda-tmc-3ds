@@ -10,6 +10,7 @@
 #include "port_rom.h"
 #include "room.h"
 #include "sprite.h"
+#include "subtask.h"
 
 #include <string.h>
 
@@ -313,17 +314,19 @@ static void DrawKinstone(Canvas* v, unsigned id) {
     if (palette != NULL && v->bytes != 0) Piece(v, 8, 8, 32, 32, 0, palette, false, false);
 }
 
-/* Link's face as the pause map draws it (sub_080A6378: frame 0x59; port_second_screen_worldmap.c). */
-static void DrawLink(Canvas* v) {
-    static const u8 kTileGroups[] = { 94, 129, 86, 16, 23 }, kPaletteGroups[] = { 185, 181, 12, 11 };
+/* A sprite of the pause map's own sheet: Link's face (sub_080A6378: frame 0x59) and the marks (GetMapHints and
+ * GetRegionMarkers, port_second_screen_worldmap.c, which also explains the tile groups). */
+static void DrawMapSprite(Canvas* v, unsigned number) {
+    enum { REGION_MARKS = 0x64, REGION_TILES = 95 }; /* the enlarged region's marks have tiles of their own */
+    static const u8 kTileGroups[] = { REGION_TILES, 94, 129, 86, 16, 23 }, kPaletteGroups[] = { 185, 181, 12, 11 };
     u32 pieces = 0, colours = 0;
-    const u8* frame = Port_GetDirectSpriteFrame(gRomRegion == ROM_REGION_EU ? 0x1FA : 0x1FB, 0x59, &pieces);
+    const u8* frame = Port_GetDirectSpriteFrame(gRomRegion == ROM_REGION_EU ? 0x1FA : 0x1FB, number, &pieces);
     if (frame == NULL || pieces == 0 || frame[0] != 1 || frame[3] >> 4 != 1) return; /* one 16x16 object */
     const u8* p = frame + 1;
     const unsigned tile = p[3] | (p[4] & 3u) << 8;
     const u8* palette = NULL;
     v->bytes = 4 * TILE;
-    for (unsigned i = 0; v->tiles == NULL && i < sizeof(kTileGroups); ++i)
+    for (unsigned i = number >= REGION_MARKS ? 0 : 1; v->tiles == NULL && i < sizeof(kTileGroups); ++i)
         v->tiles = Port_GetRawGfxSpanForVramLang(kTileGroups[i], 0x06010000u + tile * TILE, v->bytes, 1);
     for (unsigned i = 0; (palette == NULL || colours < 16) && i < sizeof(kPaletteGroups); ++i)
         palette = Port_GetRawPaletteGroupBankData(kPaletteGroups[i], 16u + (p[4] >> 4), &colours);
@@ -339,7 +342,9 @@ void WebGuideRom_Icon(unsigned index, uint16_t out[WEB_GUIDE_ICON_SIZE * WEB_GUI
     if (index < WEB_GUIDE_KINSTONES) {
         if (index <= ITEM_SKILL_LONG_SPIN) DrawItem(&v, index);
     } else if (index == WEB_GUIDE_LINK) {
-        DrawLink(&v);
+        DrawMapSprite(&v, 0x59);
+    } else if (index >= WEB_GUIDE_MARKS) {
+        DrawMapSprite(&v, WEB_GUIDE_MARK_FIRST + index - WEB_GUIDE_MARKS);
     } else {
         DrawKinstone(&v, WEB_GUIDE_KINSTONE_FIRST + index - WEB_GUIDE_KINSTONES);
     }
@@ -358,6 +363,31 @@ void WebGuideRom_Icon(unsigned index, uint16_t out[WEB_GUIDE_ICON_SIZE * WEB_GUI
         const int x = left + i % WEB_GUIDE_ICON_SIZE, y = top + i / WEB_GUIDE_ICON_SIZE;
         if (x >= 0 && x < CANVAS && y >= 0 && y < CANVAS) out[i] = v.px[y * CANVAS + x];
     }
+}
+
+unsigned WebGuideRom_Marks(WebGuideMark out[WEB_GUIDE_MARKS_MAX]) {
+    extern const Transition gUnk_08128024[]; /* where each wind crest leaves Link, src/menu/kinstoneMenu.c */
+    enum { HINTS = 16, CRESTS = 8, FUSION_FIRST = 10, FUSION_LAST = 100 };
+    unsigned n = 0;
+    if (gRomData == NULL || gRomOffsets == NULL) return 0;
+    for (unsigned i = 0; i < HINTS && gUnk_08128F58[i].frameIndex != 0; ++i) {
+        const struct_gUnk_08128F58* row = &gUnk_08128F58[i];
+        out[n++] = (WebGuideMark){ WEB_GUIDE_MARK_HINT, (uint8_t)i, row->unk3, row->unk4, row->unk6 };
+    }
+    for (unsigned i = 0; i < CRESTS; ++i) {
+        const Transition* t = &gUnk_08128024[i];
+        const uint32_t header = Pointer(gRomOffsets->areaRoomHeaders + t->area * 4) + t->room * ROOM_HEADER;
+        out[n++] = (WebGuideMark){ WEB_GUIDE_MARK_CREST, (uint8_t)i, 0, (uint16_t)(Word(header) + t->endX),
+                                   (uint16_t)((Word(header) >> 16) + t->endY) };
+    }
+    const KinstoneWorldEvent* events = gRomRegion == ROM_REGION_EU ? gKinstoneWorldEvents_eu : gKinstoneWorldEvents;
+    for (unsigned i = FUSION_FIRST; i <= FUSION_LAST; ++i) {
+        const WorldEvent* event = &GetWorldEvents()[events[i].worldEventId];
+        if (event->_c == 0 && event->_e == 0) continue; /* not on the map */
+        out[n++] = (WebGuideMark){ WEB_GUIDE_MARK_FUSION, (uint8_t)i, (uint8_t)(events[i].mapMarkerIcon + 100u),
+                                   event->_c, event->_e };
+    }
+    return n;
 }
 
 const char* WebGuideRom_Region(void) {
