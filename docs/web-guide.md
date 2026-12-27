@@ -32,7 +32,8 @@ The game thread only runs `WebGuide_Tick` (the switch): the data is the snapshot
 |---|---|
 | `/` | `romfs:/web/index.html`, ~75 KB, no outside resources |
 | `/places` | the list of places of the ROM's region, `romfs:/web/places-usa.json` or `places-eu.json`, ~45 KB (below) |
-| `/icons` | 147 icons of 24x24 RGBA5551 from the ROM: items 0-127, the kinstone pieces 101-118 and Link's face (the pause map's marker) |
+| `/icons` | 172 icons of 24x24 RGBA5551 from the ROM: items 0-127, the kinstone pieces 101-118, Link's face (the pause map's marker) and the pause map's marks (its sprites 0x5B-0x73; the numbers with no sprite are empty) |
+| `/marks` | what the game's map marks, from the ROM's tables: `[kind, index, icon, x, y]` of each (below) |
 | `/gfx/room/A/R` | a room's map (area A, room R), as pieces |
 | `/gfx/tiles/A/SET` | a tile set and its palettes, as pieces |
 | `/gfx/meta/A` | an area's metatiles, as pieces |
@@ -48,7 +49,7 @@ them: the console does not unpack or draw anything, the page does (`web_guide_ro
 browser's cache, by version and ROM, so only the first visit downloads them.
 
 Events: `meta` (version, ROM region, language, map regions, the COLOURS curve), `names` (item names, 16 at a time),
-`places` (place names), `state` (items, counters and the save's flags, when they change, at most once a second) and
+`places` (place names), `state` (items, counters, the save's flags and which marks show, when they change, at most once a second) and
 `position` (when it changes, at most every 250 ms). A comment line every 15 s finds the pages that went away. Six
 connections at most; every socket is non-blocking, and at most 4 KB go out per nap. The listener opens again by itself
 after losing the Wi-Fi.
@@ -69,6 +70,19 @@ of an area joined by doors or touching each other; `INTERIORS` says what each ar
 The trees that hide a Minish hole (`TREE_HIDING_PORTAL`, five on the overworld) are objects: the room's map has only a
 brown filler below. `trees` in the files says where they are and the flag that says each is gone; the page draws the tree,
 or the stump the game puts there (`CreateMinishEntrance`), by the save.
+
+## What the game's map marks
+
+`/marks` sends every mark there can be, once, and `state` says which show, so the page follows the console's map:
+
+| Mark | Where | Shown when |
+|---|---|---|
+| Next goals (the elements' emblems and the red checks) | `gUnk_08128F58` | its bit of `hints` (`gSave.map_hints`) |
+| Wind crests | `gUnk_08128024`, where each leaves Link | always; ticked when its bit of `crests` is set |
+| Kinstone fusions | the fusion's `WorldEvent`, `_c`/`_e` | its bit is set in `fusions` and not in `fusionsDone` |
+
+The goals are drawn larger, on top, and never join another mark's group. The five sparkling trees are a kind of their own,
+ticked when the tree is gone. The game's map does not mark those, nor the wind crests on the 3DS.
 
 ## Cost
 
