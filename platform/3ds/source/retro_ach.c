@@ -12,6 +12,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <zlib.h>
 
 #include "md5.h"
 #include "rc_client.h"
@@ -219,6 +220,44 @@ static void UserAgent(char* out, size_t size) {
     if (len > 0 && (size_t)len < size && g_client) rc_client_get_user_agent_clause(g_client, out + len, size - len);
 }
 
+/* httpc hands a compressed body over as it came. Swaps *buf for a new buffer with the
+ * text; returns its length, or -1 with the reason in why (a cut body ends here too). */
+static int Gunzip(char** buf, size_t* cap, u32 len, char* why, size_t why_size) {
+    z_stream z = {0};
+    size_t size = 128 * 1024;
+    char* text = malloc(size);
+    if (!text || inflateInit2(&z, 16 + MAX_WBITS) != Z_OK) { /* 16: a gzip header, not zlib's */
+        free(text);
+        snprintf(why, why_size, "gzip: no memory");
+        return -1;
+    }
+    z.next_in = (Bytef*)*buf;
+    z.avail_in = len;
+    int r;
+    for (;;) {
+        z.next_out = (Bytef*)text + z.total_out;
+        z.avail_out = (uInt)(size - 1 - z.total_out);
+        r = inflate(&z, Z_NO_FLUSH);
+        if (r != Z_OK || z.avail_out) break; /* the end, an error, or no more input */
+        char* bigger = size * 2 <= kResponseMax ? realloc(text, size * 2) : NULL;
+        if (!bigger) break;
+        text = bigger;
+        size *= 2;
+    }
+    const size_t total = z.total_out;
+    inflateEnd(&z);
+    if (r != Z_STREAM_END) {
+        snprintf(why, why_size, "gzip %d, %lu of %lu bytes", r, (unsigned long)total, (unsigned long)len);
+        free(text);
+        return -1;
+    }
+    text[total] = 0;
+    free(*buf);
+    *buf = text;
+    *cap = size;
+    return (int)total;
+}
+
 /* Downloads into *buf (grown with realloc up to kResponseMax; *cap is its size). */
 static int HttpOnce(const char* url, const char* post, const char* content_type, char** buf, size_t* cap,
                     int* status_out, char* why, size_t why_size) {
@@ -241,6 +280,9 @@ static int HttpOnce(const char* url, const char* post, const char* content_type,
     httpcAddRequestHeaderField(&ctx, "Accept", "*/*");
     httpcAddRequestHeaderField(&ctx, "Connection", "close");
     if (post) {
+        /* The set (57 KB) goes in well under 32 KB: a player's downloads were always cut there.
+         * Only for the server's JSON: the badges are PNG already. */
+        httpcAddRequestHeaderField(&ctx, "Accept-Encoding", "gzip");
         httpcAddRequestHeaderField(&ctx, "Content-Type",
                                    content_type ? content_type : "application/x-www-form-urlencoded");
         httpcAddPostDataRaw(&ctx, (u32*)(void*)post, (u32)strlen(post));
@@ -295,6 +337,12 @@ static int HttpOnce(const char* url, const char* post, const char* content_type,
         snprintf(why, why_size, "empty (http %lu)", (unsigned long)status);
         return -5;
     }
+    if (total > 2 && !memcmp(*buf, "\x1f\x8b", 2)) {
+        const int n = Gunzip(buf, cap, total, why, why_size);
+        if (n < 0) return -8;
+        LogLine("  gzip: %lu bytes -> %d", (unsigned long)total, n);
+        return n;
+    }
     return (int)total;
 }
 
@@ -304,7 +352,11 @@ static int Http(const char* url, const char* post, const char* content_type, cha
     char plain[kRequestMax + 8];
     const bool https = !strncmp(url, kHttps, sizeof(kHttps) - 1);
     if (https) snprintf(plain, sizeof(plain), "http://%s", url + sizeof(kHttps) - 1);
-    if (https && g_tls_unusable) return HttpOnce(plain, post, content_type, out, size, status, why, sizeof(why));
+    if (https && g_tls_unusable) {
+        const int n = HttpOnce(plain, post, content_type, out, size, status, why, sizeof(why));
+        if (n < 0) LogLine("HTTP failed: %s", why);
+        return n;
+    }
     int n = HttpOnce(url, post, content_type, out, size, status, why, sizeof(why));
     if (n >= 0 || !https) {
         if (n < 0) LogLine("HTTP failed: %s", why);
