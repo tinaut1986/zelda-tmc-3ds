@@ -120,7 +120,10 @@ int main(int argc, char** argv) {
     /* Before the game starts: it reads its saves once, at boot. */
     if (UpstreamImport_ShouldOffer()) {
         Platform3DS_BootAnimStop();
-        UpstreamImport_OfferSaves();
+        if (!UpstreamImport_OfferSaves()) {
+            Platform3DS_Shutdown();
+            return 0;
+        }
         Platform3DS_BootAnimStart();
     }
 
