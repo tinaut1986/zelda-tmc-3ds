@@ -91,9 +91,9 @@ bool UpstreamImport_ShouldOffer(void) {
     return ListSaves(UPSTREAM_APP_DIR, sNames, MAX_SAVES) > 0;
 }
 
-void UpstreamImport_OfferSaves(void) {
+bool UpstreamImport_OfferSaves(void) {
     const int count = ListSaves(UPSTREAM_APP_DIR, sNames, MAX_SAVES);
-    if (count == 0) return;
+    if (count == 0) return true;
 
     const PortTextLanguage lang = BootText_Language();
     const uint16_t gold = BOOT_TEXT_GOLD, text = BOOT_TEXT_TEXT, faint = BOOT_TEXT_FAINT;
@@ -110,7 +110,7 @@ void UpstreamImport_OfferSaves(void) {
 
     bool copy = false;
     for (;;) {
-        if (!aptMainLoop()) return; /* closed from HOME: ask again next time */
+        if (!aptMainLoop()) return false; /* closed from HOME: ask again next time */
         hidScanInput();
         const u32 down = hidKeysDown();
         if (down & KEY_A) {
@@ -122,7 +122,7 @@ void UpstreamImport_OfferSaves(void) {
     }
     if (!copy) {
         WriteMarker("skipped");
-        return;
+        return true;
     }
 
     bool ok = true;
@@ -133,4 +133,5 @@ void UpstreamImport_OfferSaves(void) {
     };
     BootText_Show(done, 1);
     svcSleepThread(1000000000LL);
+    return true;
 }

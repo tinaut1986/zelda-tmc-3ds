@@ -13,5 +13,6 @@
 bool UpstreamImport_ShouldOffer(void);
 
 /* Ask on the bottom screen whether to copy those saves here (A) or not (B), and do it.
- * Nothing else may draw on the bottom screen meanwhile (stop the boot animation). */
-void UpstreamImport_OfferSaves(void);
+ * Nothing else may draw on the bottom screen meanwhile (stop the boot animation).
+ * False: the title was closed from HOME; leave at once, as the screens are not ours any more. */
+bool UpstreamImport_OfferSaves(void);
