@@ -101,6 +101,15 @@ Audio requires a working 3DS DSP firmware setup. On Luma3DS, use Rosalina's
 - WEB GUIDE (OPTIONS -> SYSTEM, `web_guide=0|1` in `tmc3ds.ini`, off by default): a read-only web page on port 8080 with
   Hyrule's map, what is missing on it, the position and the items, for a browser on the same network (`docs/web-guide.md`).
 - GBA look (`gba_look_3ds.c`, OPTIONS: GBA GRID and GBA FRAME; `gba_grid=0..3` and `gba_frame=0|1` in
+- IMPORT GBA SAVE (`vc_save_import_3ds.c`, `vc_save_screen_3ds.c`, #66): copies a save from a GBA version of the game installed on the
+  console, Nintendo's Virtual Console title or an injected ROM, into a slot of this one. Asked once by itself, at the
+  first start that finds one (`vc-import.txt` keeps the answer), and again at the start after OPTIONS -> SYSTEM ->
+  IMPORT GBA SAVE (`vc_import=0|1` in `tmc3ds.ini`). The questions are asked in the game's own file select, which
+  shows the GBA game's three files and then ours, with the same list and the buttons on the bottom screen (touch
+  works too). The player picks the save and the slot, an empty one first; a
+  used slot asks again, and the save file is copied to `*.pre-vc-import.bak` before anything is written. The GBA
+  title is only read: the system decrypts its save data (FSPXI, reached through Luma3DS 10 or newer). The save has to be
+  from the same region as the ROM. Debug builds also take `debug/vc-container.bin` as one more title's.
 - GBA look (`gba_look_3ds.c`, OPTIONS: GBA GRID and FRAME; `gba_grid=0..3` and `gba_frame=0..2` in
   `tmc3ds.ini`), after `../mzm`: GRID darkens one screen row in every two of the game's pixels (HIGH
   also the columns) at any scale; FRAME (NO / GBA / BLUR) draws the console's body (GBA) or a blur of the picture's own colours (BLUR, an

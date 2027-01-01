@@ -78,6 +78,7 @@ Link's house; P4.9 stays open for the rest). Their history is in `git log` and t
 
 | Branch | State |
 |---|---|
+| `feat/vc-save-import` _(merged 2027-01-01)_ | #66: a save from the GBA game installed on the console (Virtual Console or injected) is copied into a slot, asked in the file select, by itself once or from OPTIONS -> SYSTEM -> IMPORT GBA SAVE (platform/3ds/README.md). Checked on the New 3DS with an injected European ROM and a copy of the owner's saves: an empty slot, a used one, B at each question, and the imported file played. Not seen: Nintendo's own title, a USA one, an Old 3DS. |
 | `feat/ra-gzip` _(merged into release/v0.5.3 2026-12-30)_ | RetroAchievements answers are asked for compressed and inflated here (`Gunzip`, `platform/3ds/source/retro_ach.c`), as in sm-3ds v1.0.14, where it fixed a player's list, cut at 32 KB on every try. Checked on the host with a fake httpc, also with a 32 KB cap, and on the New 3DS: 9740 bytes instead of 57139, the 66 achievements load. |
 | `fix/ra-cut-downloads` _(merged into release/v0.5.3 2026-12-28, at the owner's request)_ | a RetroAchievements download that drops half way counts as a failed transfer (logged as "cut at N bytes", retried over HTTP) instead of reaching rcheevos as "Invalid JSON" (GBAtemp report, 2026-12-27). Checked on the host with a fake httpc, and on the New 3DS: the login and the 66 achievements load. |
 | `feat/web-guide-marks-and-trees` _(merged into release/v0.5.2 2026-12-27, at the owner's request, after a check on the 2DS)_ | P2.11: the web guide's map shows what the console's marks (the next goals with the elements' emblems, the wind crests and what the fusions opened) and the sparkling trees, each a kind that can be hidden (docs/web-guide.md, "What the game's map marks"). |
@@ -1693,3 +1694,10 @@ P3.4 moves to the GPU; the Old 3DS at ~30 without Full View means something besi
   them now (`save_state_reader_3ds.c`): no frame is lost, the cards on the screen are there after about a second, the rest follow.
 - **2026-12-27** The item slots of the stone themes had a column of pits: their art is one slot of the game's, stretched by repeating
   eight pixels. `CWell` draws the face again, plain, with a few pits placed at random in each slot, as in the pause menu.
+- **2027-01-01** Saves of GBA titles (#66). The console keeps them in the title's save data: two copies (top and bottom), each a
+  0x200 ".SAV" header and the EEPROM in the game's memory order, written in turns; the first save ever goes to the bottom one and
+  leaves the top all 0xFF, so neither can be assumed. They are read through FSPXI with Luma3DS's svcControlService, not from the
+  encrypted file on the SD. Japan signs its saves like Europe, so the game code of the title's ROM is checked too. The titles are
+  looked through once and not at every start: about 25 ms each (585 ms with 21 on a New 3DS). Every slot goes through the game's own
+  `WriteSaveFile`. The questions live in the file select (the game draws the files) and not before the game starts: there,
+  closing the title from HOME hung the New 3DS. `3dsx.ld`'s pins moved 0x5000 up (only format 1 states are lost).

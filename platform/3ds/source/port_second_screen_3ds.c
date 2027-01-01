@@ -243,7 +243,8 @@ int Port_SecondScreen_3DS_NeedsPeriodicRefresh(const SecondScreenSnapshot* snap,
     }
 
     /* The clock, Wi-Fi bars and battery in the tab bar. */
-    if (Compact_ChromeChanged() || Compact_ToastNeedsPaint() || Compact_RaToastNeedsPaint() || Compact_BusyNeedsPaint() || Compact_DevFtpNeedsPaint())
+    if (Compact_ChromeChanged() || Compact_ToastNeedsPaint() || Compact_RaToastNeedsPaint() || Compact_BusyNeedsPaint() || Compact_DevFtpNeedsPaint() ||
+        Compact_VcImportNeedsPaint())
         return 1;
 
     int tab;

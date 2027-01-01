@@ -947,8 +947,25 @@ void FileSelectTask(void) {
     }
 }
 
+#ifdef TMC_3DS
+#include "vc_save_screen_3ds.h"
+
+void FileSelect_ReloadSaves(void) {
+    u32 i;
+    for (i = 0; i < NUM_SAVE_SLOTS; i++) {
+        ResetEmptyOrDeletedSaveFile(i);
+        if (gFileSelectState.saveStatus[i] != SAVE_VALID)
+            ResetSaveFile(i);
+    }
+}
+#endif
+
 static void HandleFileScreenEnter(void) {
     u32 i;
+
+#ifdef TMC_3DS
+    VcSaveScreen_Enter();
+#endif
 
     DispReset(1);
     InitSoundPlayingInfo();
@@ -1136,6 +1153,13 @@ static void HandleFileSelect(void) {
     }
 #endif
 
+#ifdef TMC_3DS
+    /* The import of a GBA save borrows the files while it asks (platform/3ds/source/vc_save_screen_3ds.c). */
+    if (gChooseFileState.state == 2 && VcSaveScreen_Run()) {
+        sub_08050A64(gFileSelectState.unk6);
+        return;
+    }
+#endif
     sFileSelectDefaultHandlers[gChooseFileState.state]();
     sub_08050A64(gFileSelectState.unk6);
 #ifdef PC_PORT

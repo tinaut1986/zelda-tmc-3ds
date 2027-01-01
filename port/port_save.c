@@ -1121,6 +1121,11 @@ int Port_Save_PreserveBeforeMigration(void) {
     return PreserveFileUnique(sActivePath, "pre-migration");
 }
 
+int Port_Save_PreserveBeforeImport(void) {
+    if (!sEepromInited || sEepromWriteBlocked || sEepromDirty) return 0;
+    return PreserveFileUnique(sActivePath, "pre-vc-import");
+}
+
 int Port_Save_PreserveBeforeFuserRepair(void) {
     if (!sEepromInited || sEepromWriteBlocked) return 0;
     if (strcmp(sFuserRepairPreservedPath, sActivePath) == 0) return 1;

@@ -180,6 +180,9 @@ add_executable(tmc-3ds
     source/port_second_screen_3ds.c
     source/ui_font_3ds.c
     source/upstream_import_3ds.c
+    source/vc_save_image_3ds.c
+    source/vc_save_screen_3ds.c
+    source/vc_save_import_3ds.c
     source/boot_text_3ds.c
     source/debug_files_3ds.c
     source/debug_log_3ds.c
