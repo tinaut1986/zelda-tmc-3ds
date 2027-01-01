@@ -1235,8 +1235,8 @@ enum {
     OPT_TITLE_H = 12,
     OPT_ROW_H = CC_CELL_H + CC_GAP,
     OPT_FOOTER_H = 4 * 10 + 6,
-    /* top margin + 4 group titles + 7 rows of cells + the footer + bottom margin */
-    OPT_TOTAL_H = 2 + 4 * OPT_TITLE_H + 7 * OPT_ROW_H + OPT_FOOTER_H + CC_MARGIN,
+    /* top margin + 4 group titles + 8 rows of cells + the footer + bottom margin */
+    OPT_TOTAL_H = 2 + 4 * OPT_TITLE_H + 8 * OPT_ROW_H + OPT_FOOTER_H + CC_MARGIN,
 };
 static float sOptScroll;
 
@@ -1324,6 +1324,8 @@ static void Compact_PaintOptions(const SSurf* s, TargetList* tl) {
     }
     CSettingCellAt(t, tl, y, 2, 2, "WEB GUIDE", SS_SET_WEB_GUIDE);
     WebGuide_Address(sWebGuidePainted, sizeof(sWebGuidePainted));
+    y += OPT_ROW_H;
+    CSettingCellAt(t, tl, y, 0, 2, "IMPORT GBA SAVE", SS_SET_VC_IMPORT);
     y += OPT_ROW_H;
 
     /* Footer: who we are and what we are built on. */
@@ -2118,6 +2120,91 @@ static void Compact_PaintNoGame(const SSurf* s) {
     CTextCentered(s, s->w / 2, y + kUiGlyphH + 6, CC_DIM, "OPTIONS AND DEBUG WORK NOW");
     CTextCentered(s, s->w / 2, bottom - 26, CC_TEXT, kCreditLine);
     CTextCentered(s, s->w / 2, bottom - 15, CC_DIM, kCreditUrl);
+}
+
+/* ---- the GBA save import, while the top screen's file select asks (vc_save_screen_3ds.c) ---- */
+
+#include "vc_save_screen_3ds.h"
+
+static uint32_t sVcPainted;
+static int Compact_VcImportNeedsPaint(void) { return sVcPainted != VcSaveScreen_View()->generation; }
+
+/* A save's hearts as the HUD draws them, ten to a row; the last at `right`. */
+CC_COLD static void CHearts(const SSurf* s, int32_t right, int32_t cy, int health, int maxHealth) {
+    int count = maxHealth / 8;
+    if (count > 20) count = 20;
+    if (count < 1) return;
+    const SecondScreenThemeSprite* edge = Port_SecondScreenTheme_Get(SST_HEART_EDGE);
+    const int cols = count < 10 ? count : 10, rows = (count + 9) / 10;
+    const int quarters = health == 1 ? 1 : health / 2, full = quarters / 4, frac = quarters & 3;
+    const int32_t x = right - cols * 8, y = cy - rows * 4;
+    for (int i = 0; i < count; i++) {
+        const int state = i < full ? SST_HEART_FULL : i == full && frac ? SST_HEART_Q1 + (frac - 1) : SST_HEART_EMPTY;
+        const SecondScreenThemeSprite* heart = Port_SecondScreenTheme_Get(state);
+        if (edge && i % 10 == 0) BlitSprite(s, edge, x - 8, y + (i / 10) * 8, 1);
+        if (heart) BlitSprite(s, heart, x + (i % 10) * 8, y + (i / 10) * 8, 1);
+    }
+}
+
+/* A or B as the console has it, with what it does; `text` has the letter before it ("A: COPY"). */
+CC_COLD static void CAnswer(const SSurf* s, TargetList* tl, int32_t x, int32_t y, int32_t w, int button, const char* text) {
+    const int32_t h = 26;
+    const char* label = strstr(Port_Text_Tr(text), ": ");
+    label = label ? label + 2 : text;
+    CBox(s, x, y, w, h, CC_BTN, CC_BTN_EDGE);
+    const int32_t left = x + (w - 20 - CTextWidth(label)) / 2;
+    CButtonBadge(s, left + 7, y + h / 2, button);
+    CText(s, left + 20, y + h / 2 - 3, CC_TEXT, label);
+    AddTarget(tl, (float)x, (float)y, (float)(x + w), (float)(y + h), SS_ACT_VC_IMPORT, button ? VC_TAP_B : VC_TAP_A);
+}
+
+CC_COLD static void Compact_PaintVcImport(const SSurf* s, TargetList* tl) {
+    const VcScreenView* view = VcSaveScreen_View();
+    sVcPainted = view->generation;
+    const int step = view->step;
+    const int32_t top = CcContentTop(), bottom = CcContentBottom(s->h), mid = s->w / 2;
+    CBackdrop(s, 0, top, s->w, bottom);
+
+    static const struct {
+        const char *title, *line, *a, *b;
+    } kSteps[] = {
+        [VC_SCREEN_ASK] = { "GAME BOY ADVANCE SAVES FOUND", "THE GBA GAME KEEPS ITS OWN.", "A: COPY", "B: SKIP" },
+        [VC_SCREEN_PICK] = { "GAME BOY ADVANCE SAVES FOUND", "WHICH ONE DO YOU WANT TO COPY HERE?", "A: CHOOSE", "B: SKIP" },
+        [VC_SCREEN_SLOT] = { "IMPORT GBA SAVE", "COPY IT TO WHICH SLOT?", "A: COPY", "B: BACK" },
+        [VC_SCREEN_REPLACE] = { "REPLACE THIS SAVE?", "A COPY OF YOUR SAVES IS KEPT FIRST.", "A: REPLACE", "B: BACK" },
+        [VC_SCREEN_DONE] = { "SAVE COPIED", NULL, "A: CONTINUE", NULL },
+        [VC_SCREEN_FAILED] = { "COPY FAILED", NULL, "A: CONTINUE", NULL },
+        [VC_SCREEN_NONE] = { "NO SAVE TO COPY", NULL, "A: CONTINUE", NULL },
+    };
+    if (step == VC_SCREEN_OFF || step >= (int)(sizeof(kSteps) / sizeof(kSteps[0]))) return;
+    const bool files = step != VC_SCREEN_ASK && step != VC_SCREEN_NONE;
+    const int32_t rowH = 30, pitch = 34, rowW = 268;
+    int32_t y = (top + bottom) / 2 - (files ? 84 : 36);
+    CTextCentered(s, mid, y, CC_ACCENT, kSteps[step].title);
+    if (kSteps[step].line) CTextCentered(s, mid, y + 14, CC_TEXT, kSteps[step].line);
+    y += 30;
+    for (int i = 0; files && i < 3; i++, y += pitch) {
+        const int32_t x = mid - rowW / 2;
+        const int lit = i == view->row;
+        CSlot(s, x, y, rowW, rowH, lit ? CC_ACCENT : CC_CELL_EDGE, lit);
+        const char number[2] = { (char)('1' + i), 0 };
+        CText(s, x + 12, y + rowH / 2 - 3, lit ? CC_ACCENT : CC_DIM, number);
+        if (view->files[i].used) {
+            CText(s, x + 30, y + rowH / 2 - 3, CC_TEXT, view->files[i].name);
+            CHearts(s, x + rowW - 12, y + rowH / 2, view->files[i].health, view->files[i].maxHealth);
+        } else {
+            CText(s, x + 30, y + rowH / 2 - 3, CC_DIM, "EMPTY");
+        }
+        if (step == VC_SCREEN_PICK || step == VC_SCREEN_SLOT)
+            AddTarget(tl, (float)x, (float)y, (float)(x + rowW), (float)(y + rowH), SS_ACT_VC_IMPORT, (uint8_t)(VC_TAP_ROW0 + i));
+    }
+    y += 4;
+    if (kSteps[step].b) {
+        CAnswer(s, tl, mid - 134, y, 130, 0, kSteps[step].a);
+        CAnswer(s, tl, mid + 4, y, 130, 1, kSteps[step].b);
+    } else {
+        CAnswer(s, tl, mid - 65, y, 130, 0, kSteps[step].a);
+    }
 }
 
 /* ---- DEBUG (debug-tools builds) ---- */

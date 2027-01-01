@@ -45,6 +45,8 @@ int Port_Save_EndTransaction(void);
 /* Create a durable, uniquely named copy of the active raw 8 KiB file before
  * an automatic in-place migration. Returns 0 without altering the source. */
 int Port_Save_PreserveBeforeMigration(void);
+/* The same before a save from elsewhere is written into a slot (3DS, vc_save_import_3ds.h). */
+int Port_Save_PreserveBeforeImport(void);
 /* Create one durable, never-overwriting backup of the active profile before
  * repairing v1.2-E1's region-contaminated fuser cursors. Repeated repairs in
  * the same profile/session reuse that already-verified preservation. */

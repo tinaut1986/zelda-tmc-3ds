@@ -282,6 +282,10 @@ void Port_Config_ToggleAutoUpdate(void);
 /* WEB GUIDE (3DS, web_guide): serve the game in progress to browsers on the network (web_guide_3ds.h). Off by default. */
 bool Port_Config_GetWebGuide(void);
 void Port_Config_ToggleWebGuide(void);
+/* IMPORT GBA SAVE (3DS, vc_import): at the next start, look for a save of the game in the installed GBA titles and
+ * offer to copy it (vc_save_import_3ds.h). */
+bool Port_Config_GetVcImport(void);
+void Port_Config_ToggleVcImport(void);
 int Port_Config_Get3DSDisplayStyle(void);
 const char* Port_Config_Get3DSDisplayStyleName(void);
 void Port_Config_Cycle3DSDisplayStyle(void);

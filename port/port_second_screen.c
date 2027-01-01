@@ -193,6 +193,7 @@ enum {
     SS_ACT_STATES, /* STATES tab command, arg = STATES_CMD_* (bottom_compact_3ds.inc) */
     SS_ACT_DEVFTP_CANCEL, /* the install-only FTP bar's CANCEL (bottom_compact_3ds.inc) */
     SS_ACT_RETRO, /* RETROACHIEVEMENTS tab command, arg = RA_CMD_* (bottom_compact_3ds.inc) */
+    SS_ACT_VC_IMPORT, /* the GBA save import in the file select, arg = VC_TAP_* */
     SS_ACT_SOFTLAYER, /* the sidebar's L: show its layer's items, or the plain ones again */
 #endif
 };
@@ -239,6 +240,7 @@ enum {
     SS_SET_GBA_FRAME,     /* gba_frame: the console's body around a 240x160 / 360x240 picture */
     SS_SET_NEIGHBOURS,    /* neighbour_rooms: OFF / ON */
     SS_SET_WEB_GUIDE,     /* web_guide: OFF / ON (shows its address, web_guide_3ds.h) */
+    SS_SET_VC_IMPORT,     /* vc_import: NO / NEXT START (vc_save_import_3ds.h) */
     SS_SET_STEREO_WORLD,  /* stereo_world_on: OFF / ON (the world's depth while playing, 3D slider up) */
     SS_SET_COLOUR_MODE,       /* colour_mode: OFF / GBA / CUSTOM / VIVID */
     SS_SET_COLOUR_BRIGHTNESS, /* colour_brightness: -50..+50, one point per step */
@@ -2419,7 +2421,7 @@ static const char* const kSettingLabels[SS_SET_COUNT] = {
     "RANDOMIZER",       "PANEL BACKDROP",     "SWAP SCREENS",
 #ifdef TMC_3DS
     "ASPECT RATIO",     "DISPLAY STYLE",    "FRAMES",
-    "GBA GRID",         "FRAME",         "NEIGHBOURS",      "WEB GUIDE",       "3D WORLD",
+    "GBA GRID",         "FRAME",         "NEIGHBOURS",      "WEB GUIDE",       "IMPORT GBA SAVE",  "3D WORLD",
     "MODE",             "BRIGHTNESS",    "CONTRAST",        "SATURATION",      "GAMMA",
     "SHADOWS",          "MIDTONES",      "ZL / ZR",
 #endif
@@ -2782,6 +2784,9 @@ static int GetSettingState(int row, char* out, int outCap) {
             if (!serving) snprintf(out, (size_t)outCap, "%s", Port_Text_Tr(Port_Config_GetWebGuide() && !strcmp(out, "OFF") ? "ON" : out));
             return serving;
         }
+        case SS_SET_VC_IMPORT:
+            snprintf(out, (size_t)outCap, "%s", Port_Text_Tr(Port_Config_GetVcImport() ? "AT THE NEXT START" : "OFF"));
+            return Port_Config_GetVcImport();
         case SS_SET_STEREO_WORLD:
             snprintf(out, (size_t)outCap, "%s", Port_Text_Tr(Port_Config_GetStereoWorldName()));
             return Port_Config_GetStereoWorld() != 0;
@@ -3845,12 +3850,14 @@ void Port_SecondScreen_PaintInto(uint32_t* pixels, int width, int height, int st
     TargetList tl = { .n = 0 };
 
 #ifdef TMC_3DS
-    const int noGamePanel = sCompactNoGame && tab != SS_TAB_SETTINGS && tab != SS_TAB_DEBUG && tab != SS_TAB_STATES && tab != SS_TAB_RETRO;
+    const int vcImport = VcSaveScreen_View()->step != VC_SCREEN_OFF; /* it has the panel until it is answered */
+    const int noGamePanel = vcImport || (sCompactNoGame && tab != SS_TAB_SETTINGS && tab != SS_TAB_DEBUG && tab != SS_TAB_STATES && tab != SS_TAB_RETRO);
     /* TOP HUD = AUTO: the top screen's HUD goes while the sidebar that has the same things is shown. */
     sSidebarShown = tab != SS_TAB_SETTINGS && tab != SS_TAB_DEBUG && tab != SS_TAB_STATES && tab != SS_TAB_RETRO &&
                     !noGamePanel;
     if (noGamePanel) {
-        Compact_PaintNoGame(&s);
+        if (vcImport) Compact_PaintVcImport(&s, &tl);
+        else Compact_PaintNoGame(&s);
     } else
 #endif
     if (tab == SS_TAB_ITEMS) {
@@ -4398,6 +4405,9 @@ static void DispatchTap(int x, int y, int longPress) {
             UI_UNLOCK();
             break;
 #ifdef TMC_3DS
+        case SS_ACT_VC_IMPORT:
+            VcSaveScreen_Tap(hit.arg);
+            break;
         case SS_ACT_SOFTLAYER:
             UI_LOCK();
             sUi.softLayerPinned = !sUi.softLayerPinned;
@@ -4497,6 +4507,9 @@ static void DispatchTap(int x, int y, int longPress) {
                     break;
                 case SS_SET_WEB_GUIDE:
                     Port_Config_ToggleWebGuide();
+                    break;
+                case SS_SET_VC_IMPORT:
+                    Port_Config_ToggleVcImport();
                     break;
                 case SS_SET_GBA_GRID:
                     Port_Config_CycleGbaGrid();

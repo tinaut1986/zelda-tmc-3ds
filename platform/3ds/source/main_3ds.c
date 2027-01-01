@@ -18,6 +18,7 @@
 
 #include "app_paths_3ds.h"
 #include "upstream_import_3ds.h"
+#include "vc_save_import_3ds.h"
 #include "boot_text_3ds.h"
 #include "tmc3ds_build_config.h"
 #if TMC3DS_DEBUG_TOOLS
@@ -166,6 +167,7 @@ int main(int argc, char** argv) {
 #endif
     Port_LoadRom(romPath);
     Port_SecondScreenTheme_Ready();
+    VcSaveImport_Scan(); /* with the ROM's region known */
     Platform3DS_BootAnimStop();
     Port_PPU_Init(NULL);
     if (!Port_Audio_Init()) {

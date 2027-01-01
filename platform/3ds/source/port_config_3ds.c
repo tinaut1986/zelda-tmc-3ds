@@ -61,6 +61,8 @@ static _Atomic bool sWideAiAsked;
 static _Atomic bool sAutoUpdate = true;
 /* OPTIONS -> SYSTEM -> WEB GUIDE (web_guide_3ds.h). Off unless the player turns it on. */
 static _Atomic bool sWebGuide;
+/* OPTIONS -> SYSTEM -> IMPORT GBA SAVE: look for one at the next start (vc_save_import_3ds.h). */
+static bool sVcImport;
 static _Atomic Port3DSDisplayStyle sDisplayStyle = CONFIG_3DS_DEFAULT_DISPLAY;
 /* The desktop file-select overlay is rendered on the gameplay screen and
  * has no useful 3DS interaction path. Keep the native second-screen UI
@@ -233,6 +235,7 @@ static size_t FormatConfig(char* out, size_t cap) {
     APPEND("wide_ai_asked=%u\n", sWideAiAsked ? 1u : 0u);
     APPEND("auto_update=%u\n", sAutoUpdate ? 1u : 0u);
     APPEND("web_guide=%u\n", sWebGuide ? 1u : 0u);
+    APPEND("vc_import=%u\n", sVcImport ? 1u : 0u);
     APPEND("display_style=%s\n", ConfigValues3DS_DisplayName(sDisplayStyle));
     APPEND("master_volume=%.2f\n", (double)sVolume);
     APPEND("panel_backdrop=%d\n", sBackdrop);
@@ -500,6 +503,7 @@ void Port_Config_Load(const char* path) {
             else if (strcmp(key, "wide_ai_asked") == 0) sWideAiAsked = ParseBool(value);
             else if (strcmp(key, "auto_update") == 0) sAutoUpdate = ParseBool(value);
             else if (strcmp(key, "web_guide") == 0) sWebGuide = ParseBool(value);
+            else if (strcmp(key, "vc_import") == 0) sVcImport = ParseBool(value);
             else if (strcmp(key, "autosave") == 0) sAutosave = ParseBool(value);
             else if (strcmp(key, "widescreen") == 0 && !hasScreenAspect)
                 sAspectRatio = ParseBool(value) ? PORT_3DS_ASPECT_WIDE : PORT_3DS_ASPECT_ORIGINAL;
@@ -1013,6 +1017,11 @@ void Port_Config_AnswerWideAi(bool yes) {
 bool Port_Config_GetAutoUpdate(void) { return sAutoUpdate; }
 void Port_Config_ToggleAutoUpdate(void) {
     sAutoUpdate = !sAutoUpdate;
+    SaveConfig();
+}
+bool Port_Config_GetVcImport(void) { return sVcImport; }
+void Port_Config_ToggleVcImport(void) {
+    sVcImport = !sVcImport;
     SaveConfig();
 }
 bool Port_Config_GetWebGuide(void) { return sWebGuide; }

@@ -107,7 +107,7 @@ int main(void) {
 
     /* The double-width cells (GAME's TURBO BUTTON spans two columns) hold
      * twice the room; they still must not run into the next cell. */
-    static const char* const kWideCellWords[] = { "TURBO BUTTON" };
+    static const char* const kWideCellWords[] = { "TURBO BUTTON", "IMPORT GBA SAVE", "AT THE NEXT START" };
     for (size_t i = 0; i < sizeof(kWideCellWords) / sizeof(kWideCellWords[0]); i++) {
         for (int lang = PORT_TEXT_FR; lang < PORT_TEXT_COUNT; lang++) {
             const char* t = Port_Text_TrFor((PortTextLanguage)lang, kWideCellWords[i]);
